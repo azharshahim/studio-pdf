@@ -177,7 +177,9 @@ function applyMatrix(m, x, y) {
 
 /** Vrai si le segment [x0,x1] à la hauteur y croise la boîte éditée. */
 function segmentHitsBox(x0, x1, y, box, fontSize) {
-  const padY = Math.max(2, fontSize * 0.45);
+  // Tolérance verticale serrée : la ligne d'au-dessus (interligne ≈ 1,2 × corps)
+  // doit rester hors de la zone, sinon elle serait effacée avec la ligne éditée.
+  const padY = Math.max(1, fontSize * 0.1);
   if (y < box.y - padY || y > box.y + box.h + padY) return false;
   const lo = Math.min(x0, x1);
   const hi = Math.max(x0, x1);

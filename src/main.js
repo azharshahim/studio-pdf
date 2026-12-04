@@ -3442,8 +3442,19 @@ function applyFormat(mutator) {
   syncRuns(e);
   const KEYS = ['bold', 'italic', 'color'];
   const before = { bold: !!e.bold, italic: !!e.italic, color: e.color };
-  const sel = inline.selectionOffsets?.();
-  const hasSel = !!sel && sel.end > sel.start && sel.end <= String(e.text || '').length;
+  let sel = inline.selectionOffsets?.();
+  const textLen = String(e.text || '').length;
+  // Ligne qui mélange gras et normal, curseur sans sélection : le réglage ne
+  // vise que le mot sous le curseur (sinon toute la phrase changerait de style).
+  if (sel && sel.start === sel.end && sel.start <= textLen && hasMixedRuns(e)) {
+    const txt = String(e.text || '');
+    let a = sel.start;
+    let b = sel.start;
+    while (a > 0 && /\S/.test(txt[a - 1])) a--;
+    while (b < txt.length && /\S/.test(txt[b])) b++;
+    if (b > a) sel = { start: a, end: b };
+  }
+  const hasSel = !!sel && sel.end > sel.start && sel.end <= textLen;
   const styled = hasSel && hasMixedRuns(e) ? charStyles(syncRuns(e)) : null;
   mutator(e);
   let restyled = false;

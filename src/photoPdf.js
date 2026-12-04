@@ -79,6 +79,100 @@ export function rotateCanvas(canvas, quarterTurns = 1) {
   return out;
 }
 
+
+/**
+ * Détecte les bandes unies autour d'une image (barres noires d'une capture
+ * d'écran, bords blancs) et renvoie le cadre utile en fractions (0 à 1), ou
+ * null s'il n'y a rien à rogner de façon sûre.
+ * @param {HTMLCanvasElement} canvas
+ * @returns {{l:number,t:number,r:number,b:number}|null}
+ */
+export function detectContentBox(canvas, { tol = 22, maxSide = 360, minKeep = 0.3 } = {}) {
+  if (!canvas?.width || !canvas?.height) return null;
+  const k = Math.min(1, maxSide / Math.max(canvas.width, canvas.height));
+  const w = Math.max(2, Math.round(canvas.width * k));
+  const h = Math.max(2, Math.round(canvas.height * k));
+  const small = document.createElement('canvas');
+  small.width = w;
+  small.height = h;
+  const ctx = small.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, w, h);
+  let data;
+  try {
+    data = ctx.getImageData(0, 0, w, h).data;
+  } catch {
+    return null;
+  }
+  return boxFromPixels(data, w, h, { tol, minKeep });
+}
+
+/** Cœur de la détection, sur des pixels RGBA : testable sans navigateur. */
+export function boxFromPixels(data, w, h, { tol = 22, minKeep = 0.3 } = {}) {
+  const gray = new Uint8Array(w * h);
+  for (let i = 0, p = 0; p < gray.length; i += 4, p++) gray[p] = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  const median = (arr) => {
+    const a = [...arr].sort((x, y) => x - y);
+    return a[Math.floor(a.length / 2)];
+  };
+  const uniform = (values, ref) => {
+    let ok = 0;
+    for (const v of values) if (Math.abs(v - ref) <= tol) ok++;
+    return ok / values.length >= 0.985;
+  };
+  const row = (y, x0, x1) => {
+    const out = [];
+    for (let x = x0; x < x1; x++) out.push(gray[y * w + x]);
+    return out;
+  };
+  const col = (x, y0, y1) => {
+    const out = [];
+    for (let y = y0; y < y1; y++) out.push(gray[y * w + x]);
+    return out;
+  };
+  const maxCutY = Math.floor(h * 0.45);
+  const maxCutX = Math.floor(w * 0.45);
+  let top = 0;
+  let bottom = h;
+  let left = 0;
+  let right = w;
+  const refT = median(row(0, 0, w));
+  while (top < maxCutY && uniform(row(top, 0, w), refT)) top++;
+  const refB = median(row(h - 1, 0, w));
+  while (h - bottom < maxCutY && bottom - 1 > top && uniform(row(bottom - 1, 0, w), refB)) bottom--;
+  const refL = median(col(0, top, bottom));
+  while (left < maxCutX && uniform(col(left, top, bottom), refL)) left++;
+  const refR = median(col(w - 1, top, bottom));
+  while (w - right < maxCutX && right - 1 > left && uniform(col(right - 1, top, bottom), refR)) right--;
+  const keep = ((right - left) * (bottom - top)) / (w * h);
+  const cutX = (left + (w - right)) / w;
+  const cutY = (top + (h - bottom)) / h;
+  if (keep < minKeep || (cutX < 0.015 && cutY < 0.015)) return null;
+  // Petite marge de sécurité pour ne pas mordre sur le contenu.
+  const padX = Math.min(2, Math.ceil(w * 0.004));
+  const padY = Math.min(2, Math.ceil(h * 0.004));
+  return {
+    l: Math.max(0, left - padX) / w,
+    t: Math.max(0, top - padY) / h,
+    r: Math.min(w, right + padX) / w,
+    b: Math.min(h, bottom + padY) / h,
+  };
+}
+
+/** Rogne un canevas selon un cadre en fractions (0 à 1). Renvoie le même canevas si le cadre est vide. */
+export function cropCanvas(canvas, box) {
+  if (!box) return canvas;
+  const x = Math.max(0, Math.round(box.l * canvas.width));
+  const y = Math.max(0, Math.round(box.t * canvas.height));
+  const w = Math.min(canvas.width - x, Math.round((box.r - box.l) * canvas.width));
+  const h = Math.min(canvas.height - y, Math.round((box.b - box.t) * canvas.height));
+  if (w < 8 || h < 8) return canvas;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  out.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
+  return out;
+}
+
 /** Applique un filtre : 'color' (rien), 'document' (contraste, gris) ou 'bw' (noir et blanc). */
 export function applyFilter(canvas, filter = 'color') {
   if (filter === 'color') return canvas;

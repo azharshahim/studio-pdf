@@ -46,3 +46,42 @@ describe('photos → PDF', () => {
     expect(b.width).toBeGreaterThan(b.height);
   });
 });
+
+import { boxFromPixels } from '../src/photoPdf.js';
+
+describe('détection du cadre utile (rognage automatique)', () => {
+  const make = (w, h, fn) => {
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const v = fn(x, y);
+        const i = (y * w + x) * 4;
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+    return d;
+  };
+
+  it('retire les barres noires en haut et en bas', () => {
+    const w = 100;
+    const h = 200;
+    // contenu clair avec du texte (bruit) entre les lignes 40 et 160
+    const d = make(w, h, (x, y) => (y < 40 || y >= 160 ? 0 : (x * 7 + y * 13) % 5 === 0 ? 20 : 240));
+    const box = boxFromPixels(d, w, h);
+    expect(box).not.toBeNull();
+    expect(box.t).toBeCloseTo(0.2, 1);
+    expect(box.b).toBeCloseTo(0.8, 1);
+    expect(box.l).toBeLessThan(0.02);
+    expect(box.r).toBeGreaterThan(0.98);
+  });
+
+  it('ne touche pas une image sans bord uni', () => {
+    const d = make(80, 80, (x, y) => ((x * 31 + y * 17) % 97) * 2);
+    expect(boxFromPixels(d, 80, 80)).toBeNull();
+  });
+
+  it('n’efface pas une image presque entièrement unie', () => {
+    const d = make(80, 80, () => 0);
+    expect(boxFromPixels(d, 80, 80)).toBeNull();
+  });
+});

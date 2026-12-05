@@ -82,6 +82,7 @@ test.describe('Lecture seule et démarrage', () => {
     await page.locator('#fileInput').setInputFiles({ name: 'ph.pdf', mimeType: 'application/pdf', buffer: await simplePdf() });
     const dock = page.locator('#docDock');
     await dock.locator('[data-dock=edit]').tap();
+    await page.locator('[data-tabbtn=pages]').tap();
     await dock.locator('[data-dock=photos]').evaluate((b) => b.scrollIntoView({ inline: 'center' }));
     await dock.locator('[data-dock=photos]').tap();
     await expect(page.locator('#photoCamera')).toBeVisible({ timeout: 15_000 });
@@ -183,6 +184,7 @@ test.describe('Lecture seule et démarrage', () => {
     await page.locator('#fileInput').setInputFiles({ name: 'wm.pdf', mimeType: 'application/pdf', buffer });
     const dock = page.locator('#docDock');
     await dock.locator('[data-dock=edit]').tap();
+    await page.locator('[data-tabbtn=pages]').tap();
     await expect(dock.locator('[data-dock=watermark]')).toBeVisible({ timeout: 30_000 });
     await dock.locator('[data-dock=watermark]').tap();
     await expect(page.locator('.wm-item')).toHaveCount(1, { timeout: 30_000 });

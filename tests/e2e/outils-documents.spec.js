@@ -85,3 +85,49 @@ test('comparer : liste les lignes qui diffèrent', async ({ page }) => {
   await expect(page.locator('.cmp-list')).toContainText('Deuxième texte');
   await expect(page.locator('.cmp-list')).toContainText('Texte modifié');
 });
+
+async function invoicePdf() {
+  const d = await PDFDocument.create();
+  const f = await d.embedFont(StandardFonts.Helvetica);
+  const p = d.addPage([400, 500]);
+  const row = (y, cells) => cells.forEach(([txt, x]) => p.drawText(txt, { x, y, size: 11, font: f }));
+  row(450, [['FACTURE 2026', 40]]);
+  row(400, [['Désignation', 40], ['Qté', 220], ['Prix', 300]]);
+  row(380, [['Clavier', 40], ['2', 224], ['45,90', 300]]);
+  row(360, [['Souris sans fil', 40], ['10', 222], ['1 234,50', 300]]);
+  return Buffer.from(await d.save());
+}
+
+test('Excel et CSV : le tableau de la facture est détecté', async ({ page }) => {
+  const { execFileSync } = await import('node:child_process');
+  await openDoc(page, await invoicePdf(), 'facture.pdf');
+  await page.evaluate(() => document.querySelector('#btnDocMenu').click());
+  await page.locator('[data-doc-menu=convert]').click();
+  const [csvDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-convert=csv]').click()]);
+  const csv = fs.readFileSync(await csvDl.path(), 'utf8');
+  expect(csv).toContain('Désignation;Qté;Prix');
+  expect(csv).toContain('Clavier;2;45,90');
+  expect(csv).toContain('Souris sans fil;10;1 234,50');
+  await page.evaluate(() => document.querySelector('#btnDocMenu').click());
+  await page.locator('[data-doc-menu=convert]').click();
+  const [xlDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-convert=xlsx]').click()]);
+  const sheet = execFileSync('unzip', ['-p', await xlDl.path(), 'xl/worksheets/sheet1.xml']).toString();
+  expect(sheet).toContain('<v>1234.5</v>');
+  expect(sheet).toContain('Souris sans fil');
+});
+
+test('CSV d’un scan : utilise les mots de l’OCR', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/?open=home', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => document.querySelector('#homeDemoScan').click());
+  await page.locator('#pdfCanvas').first().waitFor({ state: 'visible', timeout: 60_000 });
+  await page.locator('#docDock [data-dock="edit"]').click();
+  await page.evaluate(() => document.querySelector('#btnOcrPage')?.click());
+  await expect(page.locator('.line-block.ocr').first()).toBeVisible({ timeout: 150_000 });
+  await page.evaluate(() => document.querySelector('#btnDocMenu').click());
+  await page.locator('[data-doc-menu=convert]').click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-convert=csv]').click()]);
+  const csv = fs.readFileSync(await dl.path(), 'utf8');
+  expect(csv.replace(/[;\s﻿]/g, '').length).toBeGreaterThan(20);
+});

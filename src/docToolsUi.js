@@ -2,6 +2,7 @@
  * Écrans des outils de document : numéros de page / en-têtes, signets, comparaison,
  * export Word et protection par mot de passe. Branchés par main.js avec son contexte.
  */
+import { pageToTable, tablesToCsv, tablesToXlsx } from './tableExtract.js';
 import { addHeaderFooter, setBookmarks, readBookmarks, buildDocx, diffLines, normalizeLine } from './docTools.js';
 
 export function createDocToolsUi(ctx) {
@@ -163,6 +164,26 @@ export function createDocToolsUi(ctx) {
     });
   }
 
+  /* ───── Tableaux : Excel et CSV ───── */
+  async function exportTable(kind) {
+    if (!state.engine) return;
+    await run(t('dt.working'), async () => {
+      const pages = [];
+      for (let n = 1; n <= state.numPages; n++) pages.push(pageToTable(await ctx.itemsForPage(n)));
+      if (!pages.some((rows) => rows.length)) {
+        toast(t('dt.tbl.none'), 'warn', { duration: 7000 });
+        return;
+      }
+      const base = U.baseName(state.fileName || 'document');
+      if (kind === 'csv') {
+        U.downloadBlob(new Blob([tablesToCsv(pages)], { type: 'text/csv;charset=utf-8' }), `${base}.csv`);
+      } else {
+        U.downloadBlob(new Blob([tablesToXlsx(pages)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${base}.xlsx`);
+      }
+      toast(t('dt.tbl.done', { name: `${base}.${kind === 'csv' ? 'csv' : 'xlsx'}` }), 'success', { duration: 8000 });
+    });
+  }
+
   /* ───── Comparaison de deux PDF ───── */
   async function linesOfDoc(getText, n) {
     const out = [];
@@ -262,5 +283,5 @@ export function createDocToolsUi(ctx) {
     });
   }
 
-  return { openHeaderFooterTool, openBookmarksTool, openCompareTool, exportWord, passwordSectionHtml, bindPasswordSection };
+  return { openHeaderFooterTool, openBookmarksTool, openCompareTool, exportWord, exportTable, passwordSectionHtml, bindPasswordSection };
 }

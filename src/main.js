@@ -8212,7 +8212,25 @@ const docToolsUi = createDocToolsUi({
   openPdfBytes: (bytes, name) => openPdfBytes(bytes, name),
   pickFile: () => els.fileInput.click(),
   extractTextOfFile,
+  itemsForPage: tableItemsForPage,
 });
+
+/** Éléments de texte positionnés d'une page : texte natif, sinon mots issus de l'OCR. */
+async function tableItemsForPage(n) {
+  const page = await state.engine.getPage(n);
+  const tc = await page.getTextContent();
+  const native = tc.items
+    .filter((i) => i.str && i.str.trim())
+    .map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5], width: i.width, height: i.height }));
+  if (native.map((i) => i.str).join('').length >= 5) return native;
+  const lines = state.pages.get(n)?.ocr?.lines || [];
+  const out = [];
+  for (const l of lines) {
+    const words = Array.isArray(l.words) && l.words.length ? l.words : [{ text: l.text, bbox: l.bbox }];
+    for (const w of words) if (w.bbox && w.text?.trim()) out.push({ str: w.text, x: w.bbox.x, y: w.bbox.y, width: w.bbox.w, height: w.bbox.h });
+  }
+  return out;
+}
 
 /** Texte de chaque page d'un PDF (lecture seule, hors document ouvert). */
 async function extractTextOfFile(bytes) {
@@ -8328,6 +8346,8 @@ function openConvertTool() {
         <button class="sheet-row" data-convert="png" type="button"><span class="sheet-row-icon">${icon('image', 18)}</span><span class="sheet-row-text"><strong>${t('convert.png')}</strong><span>${t('convert.pngHint')}</span></span></button>
         <button class="sheet-row" data-convert="jpg" type="button"><span class="sheet-row-icon">${icon('image', 18)}</span><span class="sheet-row-text"><strong>${t('convert.jpg')}</strong><span>${t('convert.jpgHint')}</span></span></button>
         <button class="sheet-row" data-convert="docx" type="button"><span class="sheet-row-icon">${icon('fileText', 18)}</span><span class="sheet-row-text"><strong>${t('dt.word.title')}</strong><span>${t('dt.word.hint')}</span></span></button>
+        <button class="sheet-row" data-convert="xlsx" type="button"><span class="sheet-row-icon">${icon('grid', 18)}</span><span class="sheet-row-text"><strong>${t('dt.xls.title')}</strong><span>${t('dt.xls.hint')}</span></span></button>
+        <button class="sheet-row" data-convert="csv" type="button"><span class="sheet-row-icon">${icon('grid', 18)}</span><span class="sheet-row-text"><strong>${t('dt.csv.title')}</strong><span>${t('dt.csv.hint')}</span></span></button>
         <button class="sheet-row" data-convert="txt" type="button"><span class="sheet-row-icon">${icon('fileText', 18)}</span><span class="sheet-row-text"><strong>${t('convert.txt')}</strong><span>${t('convert.txtHint')}</span></span></button>
         <button class="sheet-row" data-convert="pdf" type="button"><span class="sheet-row-icon">${icon('file', 18)}</span><span class="sheet-row-text"><strong>${t('convert.pdf')}</strong><span>${t('convert.pdfHint')}</span></span></button>
       </div>`,
@@ -8339,6 +8359,7 @@ function openConvertTool() {
       closeSheet();
       if (kind === 'txt') return handleExportText();
       if (kind === 'docx') return docToolsUi.exportWord();
+      if (kind === 'xlsx' || kind === 'csv') return docToolsUi.exportTable(kind);
       if (kind === 'pdf') return downloadModifiedPdf();
       pushLoading(t('convert.working'));
       let src = null;

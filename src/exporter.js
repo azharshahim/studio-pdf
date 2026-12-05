@@ -305,6 +305,17 @@ async function canvasToImageBytes(canvas, quality = 1) {
  * Résolution native de la plus grande image de la page (pixels par point),
  * pour ré-échantillonner un scan sans le dégrader ni le gonfler.
  */
+/** Qualité JPEG des pages de scan modifiées (réglage « Qualité des scans modifiés »). */
+function scanJpegQuality() {
+  try {
+    const q = Number(globalThis.localStorage?.getItem('pdfstudio.scanQuality'));
+    if (q >= 0.5 && q <= 0.95) return q;
+  } catch {
+    /* stockage indisponible */
+  }
+  return 0.92;
+}
+
 function nativeImageScale(page, pageW) {
   try {
     const ctx = page.doc.context;
@@ -589,7 +600,7 @@ export async function exportPdf({
         const ratio = canvas.width / pageW;
         const boxes = scanEdits.flatMap((e) => editOriginalBoxes(e)).map((b) => pdfBoxToPixels(b, pageH, ratio));
         eraseBoxesOnCanvas(canvas, boxes);
-        const encoded = await canvasToImageBytes(canvas, 0.92);
+        const encoded = await canvasToImageBytes(canvas, scanJpegQuality());
         const image = await pdfDoc.embedJpg(encoded.bytes);
         page.node.delete(PDFName.of('Contents'));
         page.node.Resources()?.delete(PDFName.of('XObject'));

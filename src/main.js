@@ -40,6 +40,8 @@ import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromTokens, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
 import { groupOcrWords } from './ocrGrouping.js';
 import { createDocToolsUi } from './docToolsUi.js';
+import { createAiAssistantUi } from './aiAssistantUi.js';
+import { getAiSettings, isAiReady } from './aiAssistant.js';
 import { itemsToText } from './docTools.js';
 import {
   renderPagesGrid,
@@ -5247,6 +5249,7 @@ function initDiagnostics() {
     /* stockage indisponible */
   }
   initScanQuality();
+  initAiAssistant();
   els.diagToggle?.addEventListener('change', () => setDiagnostics(els.diagToggle.checked));
   setDiagnostics(saved);
   document.addEventListener('selectionchange', updateDiagnostics);
@@ -8189,6 +8192,34 @@ async function compressDocument(level) {
     src?.dispose();
     popLoading();
   }
+}
+
+/* ─────────────────────────── Assistant IA (optionnel) ─────────────────────────── */
+
+function refreshAiButton() {
+  const btn = document.getElementById('btnAi');
+  if (btn) btn.hidden = !isAiReady(getAiSettings());
+}
+
+const aiUi = createAiAssistantUi({
+  state,
+  t,
+  icon,
+  openSheet,
+  closeSheet,
+  toolHeader,
+  toast,
+  U,
+  ensureAllLines,
+  getPageText: (n) => getPageText(n),
+  renderFormPanel: () => renderFormPanel(),
+  onChange: refreshAiButton,
+});
+
+function initAiAssistant() {
+  refreshAiButton();
+  document.getElementById('btnAi')?.addEventListener('click', () => aiUi.open());
+  document.getElementById('aiSettingsBtn')?.addEventListener('click', () => aiUi.openSettings());
 }
 
 /* ─────────────────────────── Protection / filigrane ─────────────────────────── */

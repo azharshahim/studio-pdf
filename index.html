@@ -401,6 +401,7 @@
                   <h3 data-i18n="form.title">Remplir le formulaire</h3>
                   <p data-i18n="form.desc">Les champs AcroForm détectés dans le PDF peuvent être complétés ici, puis exportés (avec ou sans aplatissement).</p>
                 </div>
+                <button class="btn soft wide" id="btnAi" type="button" hidden><span data-icon="sparkle"></span><span data-i18n="ai.btn">Assistant IA</span></button>
                 <div id="formFields" class="form-fields"></div>
                 <label class="check compact">
                   <input type="checkbox" id="formFlatten" />
@@ -564,6 +565,10 @@
               <option value="0.75" data-i18n="scanq.low">Légère (fichier plus petit)</option>
             </select>
             <p class="muted small" data-i18n="scanq.hint">S’applique aux pages scannées dont le texte est modifié.</p>
+          </div>
+          <div class="diag-row">
+            <button class="btn soft wide" id="aiSettingsBtn" type="button"><span data-icon="sparkle"></span><span data-i18n="ai.settings.title">Assistant IA (réglages)</span></button>
+            <p class="muted small" data-i18n="ai.settings.hint">Optionnel.</p>
           </div>
           <div class="diag-row">
             <label class="check">

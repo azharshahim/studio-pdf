@@ -5482,6 +5482,38 @@ async function runOcrOnPage(n, langs, onProgress) {
 
   const res = await recognizeCanvas(prepared, langs, onProgress);
   markWordWeights(prepared, res.words);
+  // Lecture très faible : la page est peut-être tournée de 90°. On le signale (sans rien modifier).
+  if ((res.confidence || 0) < 55 || res.words.length < 6) {
+    try {
+      const small = document.createElement('canvas');
+      const k = Math.min(1, 1600 / Math.max(prepared.width, prepared.height));
+      const score = (r) => (r.confidence || 0) * Math.min(r.words.length, 60);
+      const base = score(res);
+      let bestAngle = 0;
+      let bestScore = base;
+      for (const angle of [90, 270]) {
+        const rw = Math.round(prepared.height * k);
+        const rh = Math.round(prepared.width * k);
+        small.width = rw;
+        small.height = rh;
+        const sx = small.getContext('2d');
+        sx.fillStyle = '#fff';
+        sx.fillRect(0, 0, rw, rh);
+        sx.translate(rw / 2, rh / 2);
+        sx.rotate((angle * Math.PI) / 180);
+        sx.drawImage(prepared, (-prepared.width * k) / 2, (-prepared.height * k) / 2, prepared.width * k, prepared.height * k);
+        const r = await recognizeCanvas(small, langs);
+        const sc = score(r);
+        if (sc > bestScore * 1.8 && sc > 400) {
+          bestScore = sc;
+          bestAngle = angle;
+        }
+      }
+      if (bestAngle) toast(t('msg.ocrRotated', { n, dir: bestAngle === 90 ? '↻' : '↺' }), 'info');
+    } catch {
+      /* détection d'orientation impossible : la lecture normale est conservée */
+    }
+  }
 
   const mapBox = (b) => {
     const [x1, y1] = vp.convertToPdfPoint(b.x0, b.y0);

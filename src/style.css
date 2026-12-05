@@ -6198,3 +6198,39 @@ body:not(.reading) .overlay {
 .crop-actions {
   margin: 10px 0;
 }
+
+/* ───────── Mobile : outils regroupés en 5 onglets (Modifier, Annoter, Signer, Pages, Scan) ───────── */
+.docktabs { display: none; }
+@media (max-width: 900px) {
+  body[data-route='doc']:not(.reading):not(.editing):not(.fillsign) .docktabs {
+    display: flex;
+    gap: 2px;
+    padding: 4px 6px 0;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .docktabs button {
+    flex: 1 1 0;
+    min-height: 34px;
+    border: 0;
+    border-radius: 10px 10px 0 0;
+    background: transparent;
+    color: var(--muted);
+    font: 700 12px/1 var(--font);
+    border-bottom: 2px solid transparent;
+  }
+  .docktabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='annot'] .dockitem:not([data-tab='annot']):not([data-tab='fixed']),
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='sign'] .dockitem:not([data-tab='sign']):not([data-tab='fixed']),
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='pages'] .dockitem:not([data-tab='pages']):not([data-tab='fixed']),
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='scan'] .dockitem:not([data-tab='scan']):not([data-tab='fixed']) {
+    display: none !important;
+  }
+}
+
+/* La barre d'onglets ajoute ~38 px au-dessus de la barre d'outils : les puces flottantes montent d'autant. */
+@media (max-width: 900px) {
+  body[data-route='doc']:not(.reading):not(.editing):not(.fillsign) .gran-pill {
+    bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+}

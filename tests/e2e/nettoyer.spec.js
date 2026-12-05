@@ -247,8 +247,9 @@ test('Téléphone en 390 px de large : le bouton « Nettoyer » ne gêne pas la 
     .toBeGreaterThan(0);
   await page.waitForTimeout(400);
 
+  await page.locator('[data-tabbtn=scan]').tap();
   await expect(page.locator('#docDock [data-dock="clean"]')).toBeVisible();
-  for (const id of ['edit', 'text', 'highlight', 'draw', 'sign', 'stamp', 'clean']) {
+  for (const id of ['edit', 'text', 'highlight', 'sign', 'stamp', 'clean']) {
     const inside = await page.locator(`#docDock [data-dock="${id}"]`).evaluate((el) => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.left >= 0 && r.right <= 390;

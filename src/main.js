@@ -1802,6 +1802,13 @@ function updateDock() {
 function bindDock() {
   const dock = els.docDock;
   if (!dock) return;
+  const tabs = document.getElementById('dockTabs');
+  tabs?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-tabbtn]');
+    if (!b) return;
+    dock.dataset.tab = b.dataset.tabbtn;
+    tabs.querySelectorAll('[data-tabbtn]').forEach((x) => x.classList.toggle('on', x === b));
+  });
   // L'action part au relâchement du doigt (pas sur `click`) : WebKit (Safari,
   // iPhone) peut ne pas envoyer de `click` quand le focus du texte bouge, et
   // un `preventDefault` sur `pointerdown` y supprime parfois le clic. Un

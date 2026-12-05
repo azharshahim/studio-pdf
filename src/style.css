@@ -6198,3 +6198,33 @@ body:not(.reading) .overlay {
 .crop-actions {
   margin: 10px 0;
 }
+
+/* ───────── Mobile : outils regroupés en 5 onglets (Modifier, Annoter, Signer, Pages, Scan) ───────── */
+.docktabs { display: none; }
+@media (max-width: 900px) {
+  body[data-route='doc']:not(.reading):not(.editing):not(.fillsign) .docktabs {
+    display: flex;
+    gap: 2px;
+    padding: 4px 6px 0;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .docktabs button {
+    flex: 1 1 0;
+    min-height: 34px;
+    border: 0;
+    border-radius: 10px 10px 0 0;
+    background: transparent;
+    color: var(--muted);
+    font: 700 12px/1 var(--font);
+    border-bottom: 2px solid transparent;
+  }
+  .docktabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='edit'] .dockitem:not([data-tab='edit']),
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='annot'] .dockitem:not([data-tab='annot']),
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='sign'] .dockitem:not([data-tab='sign']),
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='pages'] .dockitem:not([data-tab='pages']),
+  body:not(.reading):not(.editing):not(.fillsign) #docDock[data-tab='scan'] .dockitem:not([data-tab='scan']) {
+    display: none !important;
+  }
+}

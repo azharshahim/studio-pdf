@@ -578,28 +578,34 @@
       <!-- ══════════════ NAVIGATION BASSE ══════════════ -->
       <div class="diag-badge" id="diagBadge" hidden aria-live="off"></div>
 
-    <nav class="docdock" id="docDock" aria-label="Outils du document">
+    <div class="docktabs" id="dockTabs" role="tablist" aria-label="Catégories d’outils">
+      <button type="button" role="tab" data-tabbtn="annot" class="on" data-i18n="tab.annot">Annoter</button>
+      <button type="button" role="tab" data-tabbtn="sign" data-i18n="tab.sign">Signer</button>
+      <button type="button" role="tab" data-tabbtn="pages" data-i18n="tab.pages">Pages</button>
+      <button type="button" role="tab" data-tabbtn="scan" data-i18n="tab.scan">Scan</button>
+    </div>
+    <nav class="docdock" id="docDock" data-tab="annot" aria-label="Outils du document">
         <button class="dockitem" type="button" data-dock="fillsign" data-modes="r" aria-label="Remplir et signer" title="Remplir et signer"><span data-icon="signature"></span><span data-i18n="dock.fillsign">Remplir et signer</span></button>
         <button class="dockitem" type="button" data-dock="search" data-modes="r" aria-label="Rechercher" title="Rechercher"><span data-icon="search"></span><span data-i18n="dock.search">Rechercher</span></button>
-        <button class="dockitem" type="button" data-dock="edit" data-modes="er" aria-label="Modifier" title="Modifier"><span data-icon="edit"></span><span data-i18n="dock.edit">Modifier</span></button>
-        <button class="dockitem" type="button" data-dock="text" data-modes="ef" aria-label="Texte" title="Texte"><span data-icon="text"></span><span data-i18n="dock.text">Texte</span></button>
-        <button class="dockitem" type="button" data-dock="highlight" data-modes="er" aria-label="Surligner" title="Surligner"><span data-icon="highlight"></span><span data-i18n="dock.highlight">Surligner</span></button>
-        <button class="dockitem" type="button" data-dock="draw" data-modes="er" aria-label="Tracer" title="Tracer"><span data-icon="pen"></span><span data-i18n="dock.draw">Tracer</span></button>
-        <button class="dockitem" type="button" data-dock="sign" data-modes="ef" aria-label="Signer" title="Signer"><span data-icon="signature"></span><span data-i18n="dock.sign">Signer</span></button>
+        <button class="dockitem" type="button" data-dock="edit" data-tab="fixed" data-tab="edit" data-modes="er" aria-label="Modifier" title="Modifier"><span data-icon="edit"></span><span data-i18n="dock.edit">Modifier</span></button>
+        <button class="dockitem" type="button" data-dock="text" data-tab="fixed" data-tab="edit" data-modes="ef" aria-label="Texte" title="Texte"><span data-icon="text"></span><span data-i18n="dock.text">Texte</span></button>
+        <button class="dockitem" type="button" data-dock="highlight" data-tab="fixed" data-tab="annot" data-modes="er" aria-label="Surligner" title="Surligner"><span data-icon="highlight"></span><span data-i18n="dock.highlight">Surligner</span></button>
+        <button class="dockitem" type="button" data-dock="draw" data-tab="annot" data-tab="annot" data-modes="er" aria-label="Tracer" title="Tracer"><span data-icon="pen"></span><span data-i18n="dock.draw">Tracer</span></button>
+        <button class="dockitem" type="button" data-dock="sign" data-tab="fixed" data-tab="sign" data-modes="ef" aria-label="Signer" title="Signer"><span data-icon="signature"></span><span data-i18n="dock.sign">Signer</span></button>
         <button class="dockitem" type="button" data-dock="certsign" data-modes="f" aria-label="Signer avec un certificat" title="Signer avec un certificat"><span data-icon="shield"></span><span data-i18n="dock.certsign">Signer avec un certificat</span></button>
-        <button class="dockitem" type="button" data-dock="stamp" data-modes="ef" aria-label="Tampon" title="Tampon"><span data-icon="stamp"></span><span data-i18n="dock.stamp">Tampon</span></button>
-        <button class="dockitem dock-extra" type="button" data-dock="clean" id="dockClean" data-modes="e" hidden aria-label="Nettoyer la feuille" title="Nettoyer la feuille"><span data-icon="sparkle"></span><span data-i18n="dock.clean">Nettoyer</span></button>
-        <button class="dockitem" type="button" data-dock="date" data-modes="ef" aria-label="Date" title="Date"><span data-icon="clock"></span><span data-i18n="dock.date">Date</span></button>
-        <button class="dockitem" type="button" data-dock="check" data-modes="ef" aria-label="Coche" title="Coche"><span data-icon="check"></span><span data-i18n="dock.check">Coche</span></button>
-        <button class="dockitem" type="button" data-dock="comment" data-modes="er" aria-label="Commenter" title="Commenter"><span data-icon="note"></span><span data-i18n="dock.comment">Commenter</span></button>
-        <button class="dockitem" type="button" data-dock="form" data-modes="ef" aria-label="Formulaire" title="Formulaire" id="dockForm" hidden><span data-icon="checkSquare"></span><span data-i18n="dock.form">Formulaire</span></button>
-        <button class="dockitem" type="button" data-dock="watermark" data-modes="e" aria-label="Filigrane" title="Filigrane"><span data-icon="droplet"></span><span data-i18n="dock.watermark">Filigrane</span></button>
+        <button class="dockitem" type="button" data-dock="stamp" data-tab="fixed" data-tab="sign" data-modes="ef" aria-label="Tampon" title="Tampon"><span data-icon="stamp"></span><span data-i18n="dock.stamp">Tampon</span></button>
+        <button class="dockitem dock-extra" type="button" data-dock="clean" data-tab="scan" data-tab="scan" id="dockClean" data-modes="e" hidden aria-label="Nettoyer la feuille" title="Nettoyer la feuille"><span data-icon="sparkle"></span><span data-i18n="dock.clean">Nettoyer</span></button>
+        <button class="dockitem" type="button" data-dock="date" data-tab="sign" data-tab="sign" data-modes="ef" aria-label="Date" title="Date"><span data-icon="clock"></span><span data-i18n="dock.date">Date</span></button>
+        <button class="dockitem" type="button" data-dock="check" data-tab="sign" data-tab="sign" data-modes="ef" aria-label="Coche" title="Coche"><span data-icon="check"></span><span data-i18n="dock.check">Coche</span></button>
+        <button class="dockitem" type="button" data-dock="comment" data-tab="annot" data-tab="annot" data-modes="er" aria-label="Commenter" title="Commenter"><span data-icon="note"></span><span data-i18n="dock.comment">Commenter</span></button>
+        <button class="dockitem" type="button" data-dock="form" data-tab="sign" data-tab="sign" data-modes="ef" aria-label="Formulaire" title="Formulaire" id="dockForm" hidden><span data-icon="checkSquare"></span><span data-i18n="dock.form">Formulaire</span></button>
+        <button class="dockitem" type="button" data-dock="watermark" data-tab="pages" data-tab="pages" data-modes="e" aria-label="Filigrane" title="Filigrane"><span data-icon="droplet"></span><span data-i18n="dock.watermark">Filigrane</span></button>
         <button class="dockitem" type="button" data-dock="rename" data-modes="f" aria-label="Renommer" title="Renommer"><span data-icon="edit"></span><span data-i18n="dock.rename">Renommer</span></button>
         <button class="dockitem" type="button" data-dock="done" data-modes="f" aria-label="Terminer" title="Terminer"><span data-icon="check"></span><span data-i18n="dock.done">Terminer</span></button>
-        <button class="dockitem dock-extra" type="button" data-dock="photos" data-modes="e" aria-label="Photos en PDF" title="Photos en PDF"><span data-icon="camera"></span><span data-i18n="dock.photos">Photos</span></button>
-        <button class="dockitem dock-extra" type="button" data-dock="pages" data-modes="e" aria-label="Pages" title="Pages"><span data-icon="layers"></span><span data-i18n="dock.pages">Pages</span></button>
-        <button class="dockitem dock-extra" type="button" data-dock="ocr" data-modes="e" aria-label="OCR" title="OCR"><span data-icon="scan"></span><span data-i18n="dock.ocr">OCR</span></button>
-        <button class="dockitem dock-extra" type="button" data-dock="more" data-modes="e" aria-label="Plus" title="Plus"><span data-icon="grid"></span><span data-i18n="dock.more">Plus</span></button>
+        <button class="dockitem dock-extra" type="button" data-dock="photos" data-tab="pages" data-tab="pages" data-modes="e" aria-label="Photos en PDF" title="Photos en PDF"><span data-icon="camera"></span><span data-i18n="dock.photos">Photos</span></button>
+        <button class="dockitem dock-extra" type="button" data-dock="pages" data-tab="pages" data-tab="pages" data-modes="e" aria-label="Pages" title="Pages"><span data-icon="layers"></span><span data-i18n="dock.pages">Pages</span></button>
+        <button class="dockitem dock-extra" type="button" data-dock="ocr" data-tab="scan" data-tab="scan" data-modes="e" aria-label="OCR" title="OCR"><span data-icon="scan"></span><span data-i18n="dock.ocr">OCR</span></button>
+        <button class="dockitem dock-extra" type="button" data-dock="more" data-tab="scan" data-tab="scan" data-modes="e" aria-label="Plus" title="Plus"><span data-icon="grid"></span><span data-i18n="dock.more">Plus</span></button>
       </nav>
 
   <nav class="tabbar" id="tabbar" aria-label="Navigation principale">

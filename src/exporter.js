@@ -305,6 +305,22 @@ async function canvasToImageBytes(canvas, quality = 1) {
  * Résolution native de la plus grande image de la page (pixels par point),
  * pour ré-échantillonner un scan sans le dégrader ni le gonfler.
  */
+/** La page affiche-t-elle un ou plusieurs objets de formulaire (Form XObject) ? */
+function pageHasFormXObject(pdfDoc, page) {
+  try {
+    const xo = page.node.Resources()?.lookupMaybe(PDFName.of('XObject'), PDFDict);
+    if (!xo) return false;
+    for (const [, ref] of xo.entries()) {
+      const obj = pdfDoc.context.lookup(ref);
+      const dict = obj?.dict;
+      if (dict && dict.get(PDFName.of('Subtype')) === PDFName.of('Form')) return true;
+    }
+  } catch {
+    /* ressources illisibles */
+  }
+  return false;
+}
+
 /** Remet un rendu affiché avec la rotation `angle` (90, 180, 270 horaire) dans le sens non pivoté. */
 export function rotateCanvasBack(canvas, angle) {
   const quarter = ((angle % 360) + 360) % 360;
@@ -598,7 +614,13 @@ export async function exportPdf({
   if (renderPage) {
     for (const [pageNo, pageEdits] of editsByPage) {
       if (stats.rasterizedPages.includes(pageNo)) continue;
-      const scanEdits = pageEdits.filter((e) => e.kind !== 'add' && (e.hiddenLayer || e.source === 'ocr'));
+      let scanEdits = pageEdits.filter((e) => e.kind !== 'add' && (e.hiddenLayer || e.source === 'ocr'));
+      if (!scanEdits.length && !removedBoxes.has(pageNo) && redactMode === 'stream') {
+        // Texte d'origine dans un objet de formulaire (Form XObject) : le flux de la page
+        // ne le contient pas, il resterait sous le masque. On l'efface dans l'image de la page.
+        const pg = pages[pageNo - 1];
+        if (pg && pageHasFormXObject(pdfDoc, pg)) scanEdits = pageEdits.filter((e) => e.kind !== 'add' && editOriginalBoxes(e).length);
+      }
       if (!scanEdits.length) continue;
       const page = pages[pageNo - 1];
       if (!page) continue;

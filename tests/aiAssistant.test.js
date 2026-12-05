@@ -6,6 +6,8 @@ import {
   askClaude,
   buildAiRequest,
   clearAiKey,
+  fitSize,
+  MAX_IMAGES,
   getAiSettings,
   isAiReady,
   isPlausibleKey,
@@ -188,5 +190,35 @@ describe('appel à l\'API', () => {
 
   it('refuse sans clé', async () => {
     await expect(askClaude({ apiKey: '', request, fetchImpl: async () => okResponse({}) })).rejects.toMatchObject({ code: 'key' });
+  });
+});
+
+describe('photos jointes', () => {
+  const img = { mediaType: 'image/jpeg', data: 'QUJD' };
+
+  it('ajoute les images avant le texte dans le message', () => {
+    const r = buildAiRequest({ fields: FIELDS, images: [img, img] });
+    const content = r.body.messages[0].content;
+    expect(r.imageCount).toBe(2);
+    expect(content[0]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } });
+    expect(content.at(-1)).toEqual({ type: 'text', text: r.userText });
+    expect(r.userText).toContain('PHOTOS JOINTES : 2');
+  });
+
+  it('sans photo, le message reste un simple texte', () => {
+    const r = buildAiRequest({ fields: FIELDS });
+    expect(typeof r.body.messages[0].content).toBe('string');
+    expect(r.imageCount).toBe(0);
+  });
+
+  it('ignore les types non image et limite le nombre', () => {
+    const many = Array.from({ length: MAX_IMAGES + 3 }, () => img);
+    expect(buildAiRequest({ fields: FIELDS, images: many }).imageCount).toBe(MAX_IMAGES);
+    expect(buildAiRequest({ fields: FIELDS, images: [{ mediaType: 'application/pdf', data: 'x' }] }).imageCount).toBe(0);
+  });
+
+  it('réduit sans jamais agrandir', () => {
+    expect(fitSize(4000, 3000, 1600)).toEqual({ width: 1600, height: 1200 });
+    expect(fitSize(800, 600, 1600)).toEqual({ width: 800, height: 600 });
   });
 });

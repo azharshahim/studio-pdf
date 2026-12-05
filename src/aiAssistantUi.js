@@ -16,12 +16,32 @@ import {
   saveAiSettings,
   validateSuggestions,
   MAX_DOC_CHARS,
+  MAX_IMAGES,
+  IMAGE_MAX_SIDE,
+  fitSize,
 } from './aiAssistant.js';
 
 export function createAiAssistantUi(ctx) {
   const { state, t, icon, openSheet, closeSheet, toolHeader, toast, U, ensureAllLines, getPageText, renderFormPanel, onChange } = ctx;
   const esc = U.escapeHtml;
   let controller = null;
+  /** Photos jointes à la demande en cours : gardées en mémoire seulement, jamais enregistrées. */
+  let photos = [];
+
+  async function fileToPhoto(file) {
+    const bmp = await createImageBitmap(file);
+    const { width, height } = fitSize(bmp.width, bmp.height, IMAGE_MAX_SIDE);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx2 = canvas.getContext('2d');
+    ctx2.fillStyle = '#fff';
+    ctx2.fillRect(0, 0, width, height);
+    ctx2.drawImage(bmp, 0, 0, width, height);
+    bmp.close?.();
+    const url = canvas.toDataURL('image/jpeg', 0.85);
+    return { mediaType: 'image/jpeg', data: url.slice(url.indexOf(',') + 1), url, name: file.name || 'photo' };
+  }
 
   function currentFields() {
     return (state.formFields || []).map((f) => ({ ...f, value: state.formValues[f.name] ?? f.value ?? '' }));
@@ -100,6 +120,7 @@ export function createAiAssistantUi(ctx) {
 
   /* ───── Assistant ───── */
   function open(prefill = '') {
+    photos = [];
     if (!state.formFields?.length) {
       toast(t('form.none'), 'warn');
       return;
@@ -119,6 +140,9 @@ export function createAiAssistantUi(ctx) {
       html: `${toolHeader('sparkle', t('ai.title'), t('ai.ask.hint'))}
         <label class="field"><span>${t('ai.ask.label')}</span>
           <textarea id="aiAsk" rows="4" maxlength="1000" placeholder="${t('ai.ask.ph')}">${esc(instruction)}</textarea></label>
+        <input type="file" id="aiPhotoInput" accept="image/*" multiple hidden />
+        <button class="btn soft wide" id="aiAddPhoto" type="button">${icon('camera', 16)}<span>${t('ai.photo.add')}</span></button>
+        <div class="ai-thumbs" id="aiThumbs"></div>
         <label class="check compact"><input type="checkbox" id="aiUseProfile" ${s.profile.trim() ? 'checked' : 'disabled'} /><span>${t('ai.ask.useProfile')}</span></label>
         ${s.profile.trim() ? '' : `<p class="muted small">${t('ai.ask.noProfile')}</p>`}
         <button class="btn primary wide" id="aiNext" type="button">${icon('eye', 16)}<span>${t('ai.ask.preview')}</span></button>
@@ -126,6 +150,34 @@ export function createAiAssistantUi(ctx) {
     });
     if (!body) return;
     body.querySelector('#aiOpenSettings').addEventListener('click', openSettings);
+    const thumbs = body.querySelector('#aiThumbs');
+    const renderThumbs = () => {
+      thumbs.innerHTML = photos
+        .map((p, i) => `<span class="ai-thumb"><img alt="" src="${p.url}" /><button type="button" data-ai-rm="${i}" aria-label="${t('ai.photo.remove')}">×</button></span>`)
+        .join('');
+      body.querySelector('#aiAddPhoto').disabled = photos.length >= MAX_IMAGES;
+    };
+    renderThumbs();
+    thumbs.addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-ai-rm]');
+      if (!rm) return;
+      photos.splice(Number(rm.dataset.aiRm), 1);
+      renderThumbs();
+    });
+    const input = body.querySelector('#aiPhotoInput');
+    body.querySelector('#aiAddPhoto').addEventListener('click', () => input.click());
+    input.addEventListener('change', async () => {
+      const files = [...input.files].slice(0, MAX_IMAGES - photos.length);
+      input.value = '';
+      for (const f of files) {
+        try {
+          photos.push(await fileToPhoto(f));
+        } catch {
+          toast(t('ai.photo.failed'), 'warn');
+        }
+      }
+      renderThumbs();
+    });
     body.querySelector('#aiNext').addEventListener('click', async () => {
       const ask = body.querySelector('#aiAsk').value;
       const includeProfile = body.querySelector('#aiUseProfile').checked;
@@ -137,6 +189,7 @@ export function createAiAssistantUi(ctx) {
         instruction: ask,
         includeProfile,
         model: s.model,
+        images: photos,
       });
       stepConfirm(s, ask, request);
     });
@@ -148,6 +201,7 @@ export function createAiAssistantUi(ctx) {
       onClose: () => controller?.abort(),
       html: `${toolHeader('eye', t('ai.confirm.title'), t('ai.confirm.hint'))}
         <p class="muted small">${t('ai.confirm.dest', { host: new URL(AI_API_URL).host })}</p>
+        ${photos.length ? `<div class="ai-thumbs">${photos.map((p) => `<span class="ai-thumb"><img alt="" src="${p.url}" /></span>`).join('')}</div><p class="muted small">${t('ai.confirm.photos', { n: photos.length })}</p>` : ''}
         <pre class="ai-preview" id="aiPreview"></pre>
         <p class="muted small">${t(request.includesProfile ? 'ai.confirm.withProfile' : 'ai.confirm.noProfile')}</p>
         <button class="btn primary wide" id="aiSend" type="button">${icon('arrowUpRight', 16)}<span>${t('ai.confirm.send')}</span></button>
@@ -251,6 +305,7 @@ export function createAiAssistantUi(ctx) {
         state.formValues[item.name] = final;
         n++;
       });
+      photos = [];
       renderFormPanel();
       closeSheet();
       toast(t('ai.applied', { n }), 'success');

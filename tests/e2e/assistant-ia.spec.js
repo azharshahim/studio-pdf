@@ -158,3 +158,41 @@ test('réglages : effacer la clé désactive l’assistant', async ({ page }) =>
   }));
   expect(state).toEqual({ key: null, enabled: null, hidden: true });
 });
+
+test('photo jointe : miniature, envoi dans la requête, rien en stockage local', async ({ page }) => {
+  const requests = [];
+  await page.route('https://api.anthropic.com/v1/messages', async (route) => {
+    requests.push(JSON.parse(route.request().postData() || '{}'));
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ content: [{ type: 'tool_use', name: 'fill_form', input: { values: [{ name: 'nom', value: 'Martin' }] } }] }),
+    });
+  });
+  await openForm(page, { enabled: true });
+  await page.evaluate(() => document.getElementById('btnAi').click());
+
+  // PNG 8×8 minimal
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YWSEFTEMLQkAc/tLAZi7j8gAAAAASUVORK5CYII=', 'base64');
+  await page.locator('#aiPhotoInput').setInputFiles({ name: 'carte.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#aiThumbs img')).toHaveCount(1);
+  await page.locator('#aiNext').click();
+  await expect(page.locator('.ai-thumb img')).toHaveCount(1);
+  await expect(page.locator('#sheetBody')).toContainText('1 photo(s)');
+  expect(requests.length).toBe(0);
+
+  await page.locator('#aiSend').click();
+  await expect(page.locator('#aiApply')).toBeVisible({ timeout: 15_000 });
+  const content = requests[0].messages[0].content;
+  expect(content[0].type).toBe('image');
+  expect(content[0].source.media_type).toBe('image/jpeg');
+  expect(content.at(-1).type).toBe('text');
+
+  // Aucune donnée de photo dans le stockage de l'appareil.
+  const leaked = await page.evaluate((b64) => {
+    const all = Object.keys(localStorage).map((k) => localStorage.getItem(k)).join('|');
+    return all.includes(b64.slice(0, 40));
+  }, content[0].source.data);
+  expect(leaked).toBe(false);
+});

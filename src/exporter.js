@@ -305,6 +305,21 @@ async function canvasToImageBytes(canvas, quality = 1) {
  * Résolution native de la plus grande image de la page (pixels par point),
  * pour ré-échantillonner un scan sans le dégrader ni le gonfler.
  */
+/** Remet un rendu affiché avec la rotation `angle` (90, 180, 270 horaire) dans le sens non pivoté. */
+export function rotateCanvasBack(canvas, angle) {
+  const quarter = ((angle % 360) + 360) % 360;
+  if (!quarter) return canvas;
+  const swap = quarter === 90 || quarter === 270;
+  const out = document.createElement('canvas');
+  out.width = swap ? canvas.height : canvas.width;
+  out.height = swap ? canvas.width : canvas.height;
+  const ctx = out.getContext('2d');
+  ctx.translate(out.width / 2, out.height / 2);
+  ctx.rotate((-quarter * Math.PI) / 180);
+  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return out;
+}
+
 /** Qualité JPEG des pages de scan modifiées (réglage « Qualité des scans modifiés »). */
 function scanJpegQuality() {
   try {
@@ -586,7 +601,8 @@ export async function exportPdf({
       const scanEdits = pageEdits.filter((e) => e.kind !== 'add' && (e.hiddenLayer || e.source === 'ocr'));
       if (!scanEdits.length) continue;
       const page = pages[pageNo - 1];
-      if (!page || (page.getRotation().angle || 0) % 360 !== 0) continue;
+      if (!page) continue;
+      const pageRot = (((page.getRotation().angle || 0) % 360) + 360) % 360;
       // Garde-fou : MediaBox décalée ou CropBox différente => le rendu ne coïncide
       // plus avec le repère PDF ; on laisse le masque de secours (étape 2) faire le travail.
       const mb = page.getMediaBox();
@@ -596,7 +612,11 @@ export async function exportPdf({
         const { width: pageW, height: pageH } = page.getSize();
         const native = nativeImageScale(page, pageW);
         const scale = clamp(native || 2, 1.2, 4);
-        const canvas = await renderPage(pageNo, scale);
+        let canvas = await renderPage(pageNo, scale);
+        // Page pivotée : le rendu est dans le sens d'affichage ; on le remet dans le
+        // sens du fichier (non pivoté), car l'image est dessinée avant la rotation de la page.
+        if (pageRot) canvas = rotateCanvasBack(canvas, pageRot);
+        if (Math.abs(canvas.width / canvas.height - pageW / pageH) > 0.02) continue;
         const ratio = canvas.width / pageW;
         const boxes = scanEdits.flatMap((e) => editOriginalBoxes(e)).map((b) => pdfBoxToPixels(b, pageH, ratio));
         eraseBoxesOnCanvas(canvas, boxes);

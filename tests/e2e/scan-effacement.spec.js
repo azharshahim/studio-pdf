@@ -48,23 +48,45 @@ test('scan : l’ancien texte disparaît de l’image du fichier exporté', asyn
   await page.evaluate(() => document.querySelector('#editDone')?.click());
   await page.waitForTimeout(500);
 
-  const exported = await page.evaluate(async () => {
+  const run = async (rotate) => {
+  let srcB64 = null;
+  if (rotate) {
+    const raw = await page.evaluate(() => {
+      const b = window.__pdfStudio.state.bytes;
+      let bin = '';
+      for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192));
+      return btoa(bin);
+    });
+    const d = await PDFDocument.load(Buffer.from(raw, 'base64'));
+    d.getPages()[0].setRotation({ type: 'degrees', angle: rotate });
+    srcB64 = Buffer.from(await d.save()).toString('base64');
+  }
+  const exported = await page.evaluate(async ({ srcB64, rotate }) => {
     const { exportPdf } = await import('/src/exporter.js');
+    const src = srcB64 ? Uint8Array.from(atob(srcB64), (ch) => ch.charCodeAt(0)) : window.__pdfStudio.state.bytes;
     const out = await exportPdf({
-      sourceBytes: window.__pdfStudio.state.bytes,
+      sourceBytes: src,
       edits: window.__pdfStudio.state.edits,
       ocrPages: [],
       redactMode: 'stream',
       renderPage: async (pageNo, scale) => {
         const c = document.createElement('canvas');
         await window.__pdfStudio.state.engine.renderToCanvas(pageNo, c, scale);
-        return c;
+        if (!rotate) return c;
+        const r = document.createElement('canvas');
+        r.width = c.height;
+        r.height = c.width;
+        const x = r.getContext('2d');
+        x.translate(r.width / 2, r.height / 2);
+        x.rotate((rotate * Math.PI) / 180);
+        x.drawImage(c, -c.width / 2, -c.height / 2);
+        return r;
       },
     });
     let bin = '';
     for (let i = 0; i < out.bytes.length; i += 8192) bin += String.fromCharCode(...out.bytes.subarray(i, i + 8192));
     return { b64: btoa(bin), erased: out.stats.erasedPages };
-  });
+  }, { srcB64, rotate });
 
   const doc = await PDFDocument.load(Buffer.from(exported.b64, 'base64'));
   const images = [];
@@ -100,4 +122,7 @@ test('scan : l’ancien texte disparaît de l’image du fichier exporté', asyn
   expect(exported.erased).toEqual([1]);
   expect(images.length).toBe(1); // l'ancienne image n'est plus dans le fichier
   expect(min).toBeGreaterThan(150); // plus aucune encre dans la zone
+  };
+  await run(0);
+  await run(90); // page pivotée : même effacement réel
 });

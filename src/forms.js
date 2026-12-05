@@ -8,35 +8,48 @@ async function loadLib() {
   return lib;
 }
 
+/** Type d'un champ pdf-lib, indépendant des noms de classes minifiés. */
+function fieldKind(lib, field) {
+  if (field instanceof lib.PDFCheckBox) return 'checkbox';
+  if (field instanceof lib.PDFRadioGroup) return 'radio';
+  if (field instanceof lib.PDFDropdown) return 'dropdown';
+  if (field instanceof lib.PDFOptionList) return 'optionlist';
+  if (field instanceof lib.PDFButton) return 'button';
+  if (field instanceof lib.PDFTextField) return 'text';
+  return 'other';
+}
+
 /** @returns {Promise<Array<{name:string,type:string,value:string,options:string[]}>>} */
 export async function readFormFields(bytes) {
-  const { PDFDocument } = await loadLib();
+  const lib = await loadLib();
+  const { PDFDocument } = lib;
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   const form = doc.getForm();
   const fields = form.getFields();
   const result = [];
   for (const field of fields) {
     const name = field.getName();
-    const constructor = field.constructor.name;
+    // instanceof et non constructor.name : le build de production minifie les noms de classes.
+    const kind = fieldKind(lib, field);
     let type = 'text';
     let value = '';
     let options = [];
-    if (constructor.includes('CheckBox')) {
+    if (kind === 'checkbox') {
       type = 'checkbox';
       value = field.isChecked() ? 'true' : '';
-    } else if (constructor.includes('RadioGroup')) {
+    } else if (kind === 'radio') {
       type = 'radio';
       value = field.getSelected() || '';
       options = field.getOptions();
-    } else if (constructor.includes('Dropdown')) {
+    } else if (kind === 'dropdown') {
       type = 'select';
       value = field.getSelected()?.[0] || '';
       options = field.getOptions();
-    } else if (constructor.includes('OptionList')) {
+    } else if (kind === 'optionlist') {
       type = 'select';
       value = field.getSelected()?.[0] || '';
       options = field.getOptions();
-    } else if (constructor.includes('Button')) {
+    } else if (kind === 'button') {
       type = 'button';
     } else if (typeof field.getText === 'function') {
       type = 'text';
@@ -54,21 +67,22 @@ export async function readFormFields(bytes) {
  * @param {{flatten?:boolean}} [opts]
  */
 export async function fillFormFields(bytes, values = {}, { flatten = false } = {}) {
-  const { PDFDocument } = await loadLib();
+  const lib = await loadLib();
+  const { PDFDocument } = lib;
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   const form = doc.getForm();
   for (const field of form.getFields()) {
     const name = field.getName();
     if (!(name in values)) continue;
-    const constructor = field.constructor.name;
+    const kind = fieldKind(lib, field);
     const value = values[name];
     try {
-      if (constructor.includes('CheckBox')) {
+      if (kind === 'checkbox') {
         if (value === 'true' || value === true) field.check();
         else field.uncheck();
-      } else if (constructor.includes('RadioGroup')) {
+      } else if (kind === 'radio') {
         if (value) field.select(String(value));
-      } else if (constructor.includes('Dropdown') || constructor.includes('OptionList')) {
+      } else if (kind === 'dropdown' || kind === 'optionlist') {
         if (value) field.select(String(value));
       } else if (typeof field.setText === 'function') {
         field.setText(String(value ?? ''));

@@ -180,7 +180,7 @@ describe('détection et reflux de paragraphes', () => {
     for (const expectedLine of wrappedLines) {
       expect(strings).toContain(expectedLine);
     }
-    await doc.destroy();
+    await (doc.loadingTask?.destroy?.() ?? doc.destroy?.());
   });
 
   it('détecte et conserve l’alignement d’origine (gauche, centré, droite, justifié)', () => {
@@ -290,7 +290,7 @@ describe('détection et reflux de paragraphes', () => {
     // Ligne 3 (dernière ligne) : alignée à gauche à boxX (60), non étirée jusqu'au bord droit.
     expect(Math.abs(rows[2].left - boxX)).toBeLessThan(1.2);
     expect(rows[2].right).toBeLessThan(boxX + boxW - 100);
-    await doc.destroy();
+    await (doc.loadingTask?.destroy?.() ?? doc.destroy?.());
   });
 
   it('reconnaît un paragraphe justifié de 2 lignes grâce à la marge droite de la page', () => {
@@ -368,6 +368,6 @@ describe('détection et reflux de paragraphes', () => {
     const second = items.find((it) => it.str.startsWith('suite'));
     expect(Math.abs(first.transform[4] - (50 + 24 + 0.5))).toBeLessThan(1);
     expect(Math.abs(second.transform[4] - (50 + 0.5))).toBeLessThan(1);
-    await doc.destroy();
+    await (doc.loadingTask?.destroy?.() ?? doc.destroy?.());
   });
 });

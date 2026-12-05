@@ -557,6 +557,15 @@
           <header class="screen-head"><h1 data-i18n="tools.title">Outils</h1></header>
           <div class="tool-grid tools-full" id="toolsGrid"></div>
           <div class="diag-row">
+            <label for="scanQuality" data-i18n="scanq.label">Qualité des scans modifiés</label>
+            <select id="scanQuality">
+              <option value="0.92" data-i18n="scanq.high">Haute (fichier plus lourd)</option>
+              <option value="0.85" data-i18n="scanq.mid">Équilibrée</option>
+              <option value="0.75" data-i18n="scanq.low">Légère (fichier plus petit)</option>
+            </select>
+            <p class="muted small" data-i18n="scanq.hint">S’applique aux pages scannées dont le texte est modifié.</p>
+          </div>
+          <div class="diag-row">
             <label class="check">
               <input type="checkbox" id="diagToggle" />
               <span data-i18n="diag.toggle">Mode diagnostic</span>

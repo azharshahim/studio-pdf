@@ -5206,6 +5206,24 @@ function setDiagnostics(on) {
   }
 }
 
+function initScanQuality() {
+  const sel = document.getElementById('scanQuality');
+  if (!sel) return;
+  try {
+    const q = localStorage.getItem('pdfstudio.scanQuality');
+    if (q && [...sel.options].some((o) => o.value === q)) sel.value = q;
+  } catch {
+    /* stockage indisponible */
+  }
+  sel.addEventListener('change', () => {
+    try {
+      localStorage.setItem('pdfstudio.scanQuality', sel.value);
+    } catch {
+      /* stockage indisponible */
+    }
+  });
+}
+
 function initDiagnostics() {
   let saved = false;
   try {
@@ -5213,6 +5231,7 @@ function initDiagnostics() {
   } catch {
     /* stockage indisponible */
   }
+  initScanQuality();
   els.diagToggle?.addEventListener('change', () => setDiagnostics(els.diagToggle.checked));
   setDiagnostics(saved);
   document.addEventListener('selectionchange', updateDiagnostics);

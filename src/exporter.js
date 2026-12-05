@@ -576,6 +576,11 @@ export async function exportPdf({
       if (!scanEdits.length) continue;
       const page = pages[pageNo - 1];
       if (!page || (page.getRotation().angle || 0) % 360 !== 0) continue;
+      // Garde-fou : MediaBox décalée ou CropBox différente => le rendu ne coïncide
+      // plus avec le repère PDF ; on laisse le masque de secours (étape 2) faire le travail.
+      const mb = page.getMediaBox();
+      const cb = page.getCropBox();
+      if (Math.abs(mb.x) > 0.5 || Math.abs(mb.y) > 0.5 || Math.abs(cb.x - mb.x) > 0.5 || Math.abs(cb.y - mb.y) > 0.5 || Math.abs(cb.width - mb.width) > 0.5 || Math.abs(cb.height - mb.height) > 0.5) continue;
       try {
         const { width: pageW, height: pageH } = page.getSize();
         const native = nativeImageScale(page, pageW);

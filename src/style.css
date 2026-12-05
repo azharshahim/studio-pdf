@@ -6234,3 +6234,10 @@ body:not(.reading) .overlay {
     bottom: calc(112px + env(safe-area-inset-bottom));
   }
 }
+
+/* Outils de document : signets, comparaison, mot de passe */
+.bm-list { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; max-height: 40vh; overflow: auto; }
+.bm-row { display: flex; align-items: center; gap: 4px; }
+.bm-go { flex: 1; display: flex; justify-content: space-between; gap: 8px; text-align: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; }
+.bm-go span { color: var(--muted); font-size: 12px; }
+.tool-section { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }

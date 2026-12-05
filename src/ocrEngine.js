@@ -154,6 +154,3 @@ export async function terminateOcr() {
   activeLogger = null;
 }
 
-export function isWorkerReady() {
-  return !!worker && Date.now() - lastUsed < 1000 * 60 * 10;
-}

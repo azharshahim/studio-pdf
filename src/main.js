@@ -1922,7 +1922,7 @@ async function buildCurrentPdf() {
     edits: state.edits,
     ocrPages,
     redactMode: 'stream',
-    renderPage: null,
+    renderPage: renderPageForExport,
     objects: markup.objects,
     cleanedPages,
   });
@@ -6290,7 +6290,7 @@ async function downloadModifiedPdf() {
       edits: state.edits,
       ocrPages,
       redactMode: 'stream',
-      renderPage: null,
+      renderPage: renderPageForExport,
       objects: markup.objects,
       cleanedPages,
     });
@@ -6389,9 +6389,14 @@ function closeExportMenu() {
 
 
 /** Rend une page du PDF source en canvas pour la rastérisation d'export. */
-async function renderPageForExport(pageNo) {
+async function renderPageForExport(pageNo, wantedScale = 0) {
   const size = await state.engine.getPageSize(pageNo);
-  const scale = Math.max(1, Math.min(3, 1800 / Math.max(1, size.width)));
+  let scale = Math.max(1, Math.min(3, 1800 / Math.max(1, size.width)));
+  if (wantedScale > 0) {
+    // Résolution native demandée (scan), plafonnée pour garder une image raisonnable.
+    const longSide = Math.max(size.width, size.height);
+    scale = Math.max(1, Math.min(wantedScale, 4, 4800 / Math.max(1, longSide)));
+  }
   const canvas = document.createElement('canvas');
   const cleanInfo = state.cleanedPages?.[pageNo];
   if (cleanInfo?.dataUrl && cleanInfo.preset !== 'original') {
@@ -6444,7 +6449,7 @@ async function handleExportPdf(options = {}) {
       edits,
       ocrPages,
       redactMode,
-      renderPage: redactMode === 'raster' ? renderPageForExport : null,
+      renderPage: renderPageForExport,
       rasterQuality: Number(els.expQuality?.value || 1),
       objects: markup.objects,
       cleanedPages,
@@ -7165,7 +7170,7 @@ async function buildFinalExportBytesForSigning() {
     edits: state.edits,
     ocrPages,
     redactMode: 'stream',
-    renderPage: null,
+    renderPage: renderPageForExport,
     objects: markup.objects,
     cleanedPages,
   });

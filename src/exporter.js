@@ -14,6 +14,11 @@
 import {
   PDFDocument,
   PDFName,
+  PDFDict,
+  PDFArray,
+  PDFRef,
+  PDFStream,
+  PDFNumber,
   PDFHexString,
   StandardFonts,
   rgb,
@@ -28,6 +33,7 @@ import { ArabicShaper } from 'arabic-persian-reshaper';
 import bidiFactory from 'bidi-js';
 import { assetUrl, clamp, hexToRgb01 } from './utils.js';
 import { removeTextInBBoxes } from './textRemoval.js';
+import { eraseBoxesOnCanvas, pdfBoxToPixels } from './scanErase.js';
 import { hasMixedRuns, styledLinesFor, runsPerHardLine } from './styleRuns.js';
 import { arrowGeometry } from './markup.js';
 import { catalogFont, catalogFile, localFontBytes } from './fonts.js';
@@ -294,6 +300,69 @@ async function canvasToImageBytes(canvas, quality = 1) {
   return { bytes: new Uint8Array(await blob.arrayBuffer()), type };
 }
 
+
+/**
+ * Résolution native de la plus grande image de la page (pixels par point),
+ * pour ré-échantillonner un scan sans le dégrader ni le gonfler.
+ */
+function nativeImageScale(page, pageW) {
+  try {
+    const ctx = page.doc.context;
+    const xobjs = page.node.Resources()?.lookupMaybe(PDFName.of('XObject'), PDFDict);
+    let best = 0;
+    for (const [, ref] of xobjs?.entries() || []) {
+      const obj = ctx.lookup(ref);
+      const dict = obj instanceof PDFStream ? obj.dict : null;
+      if (!dict || dict.get(PDFName.of('Subtype')) !== PDFName.of('Image')) continue;
+      const w = dict.lookup(PDFName.of('Width'));
+      if (w instanceof PDFNumber) best = Math.max(best, w.asNumber());
+    }
+    return best > 0 ? best / pageW : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Supprime du fichier tous les objets devenus inaccessibles (ancienne image du
+ * scan, ancien flux de contenu avec la couche de texte d'origine) : sans cela
+ * pdf-lib les réécrit, et l'original resterait extractible du fichier.
+ */
+function dropUnreachableObjects(pdfDoc) {
+  const ctx = pdfDoc.context;
+  const seen = new Set();
+  const stack = [];
+  const push = (v) => {
+    if (v instanceof PDFRef) {
+      if (!seen.has(v.tag)) {
+        seen.add(v.tag);
+        stack.push(ctx.lookup(v));
+      }
+    } else if (v) stack.push(v);
+  };
+  push(ctx.trailerInfo.Root);
+  push(ctx.trailerInfo.Info);
+  push(ctx.trailerInfo.Encrypt);
+  while (stack.length) {
+    const o = stack.pop();
+    if (o instanceof PDFStream) {
+      for (const [, v] of o.dict.entries()) push(v);
+    } else if (o instanceof PDFDict) {
+      for (const [, v] of o.entries()) push(v);
+    } else if (o instanceof PDFArray) {
+      for (let i = 0; i < o.size(); i++) push(o.get(i));
+    }
+  }
+  let removed = 0;
+  for (const [ref] of ctx.enumerateIndirectObjects()) {
+    if (!seen.has(ref.tag)) {
+      ctx.delete(ref);
+      removed++;
+    }
+  }
+  return removed;
+}
+
 function dataUrlToBytes(dataUrl) {
   const str = String(dataUrl || '');
   const comma = str.indexOf(',');
@@ -494,6 +563,39 @@ export async function exportPdf({
     const b = e.origBbox || e.bbox;
     return b && b.w > 0 && b.h > 0 ? [b] : [];
   };
+
+
+  // 1b. Scans : les pixels de l'ancien texte sont effacés dans l'image elle-même
+  //     (fond reconstruit autour de la zone), puis la page est reconstruite avec
+  //     cette image. Ni masque, ni couche de texte d'origine, ni ancienne image.
+  stats.erasedPages = [];
+  if (renderPage) {
+    for (const [pageNo, pageEdits] of editsByPage) {
+      if (stats.rasterizedPages.includes(pageNo)) continue;
+      const scanEdits = pageEdits.filter((e) => e.kind !== 'add' && (e.hiddenLayer || e.source === 'ocr'));
+      if (!scanEdits.length) continue;
+      const page = pages[pageNo - 1];
+      if (!page || (page.getRotation().angle || 0) % 360 !== 0) continue;
+      try {
+        const { width: pageW, height: pageH } = page.getSize();
+        const native = nativeImageScale(page, pageW);
+        const scale = clamp(native || 2, 1.2, 4);
+        const canvas = await renderPage(pageNo, scale);
+        const ratio = canvas.width / pageW;
+        const boxes = scanEdits.flatMap((e) => editOriginalBoxes(e)).map((b) => pdfBoxToPixels(b, pageH, ratio));
+        eraseBoxesOnCanvas(canvas, boxes);
+        const encoded = await canvasToImageBytes(canvas, 0.92);
+        const image = await pdfDoc.embedJpg(encoded.bytes);
+        page.node.delete(PDFName.of('Contents'));
+        page.node.Resources()?.delete(PDFName.of('XObject'));
+        page.drawImage(image, { x: 0, y: 0, width: pageW, height: pageH });
+        stats.erasedPages.push(pageNo);
+        stats.rasterizedPages.push(pageNo);
+      } catch (err) {
+        console.warn(`[exporter] effacement dans l'image impossible page ${pageNo}`, err);
+      }
+    }
+  }
 
   // 2. Masque de secours pour les zones non retirées du flux
   for (const [pageNo, pageEdits] of editsByPage) {
@@ -804,6 +906,9 @@ export async function exportPdf({
     }
   }
 
+  if (stats.erasedPages?.length || stats.rasterizedPages.length || stats.cleanedPages.length) {
+    stats.droppedObjects = dropUnreachableObjects(pdfDoc);
+  }
   const bytes = await pdfDoc.save();
   return { bytes, stats, missingChars: [...missingChars] };
 }

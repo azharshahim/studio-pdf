@@ -129,6 +129,106 @@ export function joinSegmentTokens(items) {
   return out.replace(/\s+/g, ' ').trim();
 }
 
+
+/**
+ * Pente (dy/dx) de l'inclinaison des lignes d'un scan, estimée sur les mots
+ * voisins de gauche à droite. Sans cette correction, un scan incliné de 1° fait
+ * dériver de plusieurs pixels le bas d'une longue ligne, qui éclate alors en
+ * autant de lignes que de mots.
+ */
+export function estimateSkew(items) {
+  const slopes = [];
+  const sorted = [...items].sort((a, b) => a.x0 - b.x0);
+  for (let i = 0; i < sorted.length; i++) {
+    const a = sorted[i];
+    const acx = (a.x0 + a.x1) / 2;
+    const acy = (a.y0 + a.y1) / 2;
+    for (let j = i + 1; j < sorted.length; j++) {
+      const b = sorted[j];
+      const dx = (b.x0 + b.x1) / 2 - acx;
+      const refH = Math.max(a.h, b.h);
+      if (dx > refH * 10) break;
+      if (dx < refH * 2) continue;
+      const dy = (b.y0 + b.y1) / 2 - acy;
+      if (Math.abs(dy) <= refH * 0.5 + dx * 0.06) slopes.push(dy / dx);
+    }
+  }
+  if (slopes.length < 8) return 0;
+  slopes.sort((x, y) => x - y);
+  const med = slopes[slopes.length >> 1];
+  return Math.abs(med) < 0.004 ? 0 : Math.max(-0.06, Math.min(0.06, med));
+}
+
+function medianOf(values) {
+  const a = [...values].sort((x, y) => x - y);
+  const m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+const alnumCount = (t) => (String(t).match(/[\p{L}\p{N}]/gu) || []).length;
+
+/**
+ * Décide le gras des mots d'après l'épaisseur de trait mesurée (`ratio`), de
+ * façon prudente : une mesure isolée ou ambiguë ne suffit jamais.
+ *  - le trait doit être nettement plus épais que la médiane de la page ;
+ *  - une ligne n'est grasse que si la grande majorité de ses mots l'est ;
+ *  - une ligne mixte (libellé gras + valeur normale) exige des mots gras francs
+ *    ET des mots normaux francs ; les mots ambigus prennent le style voisin.
+ * Le réglage manuel (bouton B) reste prioritaire à l'édition.
+ */
+export function decideWeights(rows, pageRatios) {
+  const all = pageRatios.filter((r) => r > 0);
+  // Référence « texte normal » : 1er quartile de la page (une page où le gras est
+  // fréquent ne doit pas fausser la référence, comme le ferait la médiane).
+  const sortedAll = [...all].sort((x, y) => x - y);
+  const m = all.length >= 6 ? sortedAll[Math.floor(sortedAll.length * 0.25)] : 0.14;
+  const boldMin = Math.max(0.19, m * 1.25);
+  const boldMixed = Math.max(0.21, m * 1.35);
+  const regMax = Math.max(0.16, m * 1.1);
+
+  for (const row of rows) {
+    const rated = row.items.filter((i) => typeof i.ratio === 'number' && alnumCount(i.text) >= 2);
+    if (!rated.length) continue;
+    const strongBold = rated.filter((i) => i.ratio >= boldMin);
+    const strongReg = rated.filter((i) => i.ratio <= regMax);
+    const chars = (list) => list.reduce((acc, i) => acc + alnumCount(i.text), 0);
+    const total = chars(rated);
+
+    let mode = 'regular';
+    if (strongBold.length && !strongReg.length) {
+      // Un seul mot mesuré : il doit être franchement gras.
+      const solid = rated.length > 1 ? chars(strongBold) >= total * 0.7 : strongBold[0].ratio >= boldMixed;
+      mode = solid ? 'bold' : 'regular';
+    } else if (strongBold.length && strongReg.length) {
+      // Ligne mixte : les mots gras doivent former UN bloc franc collé au début ou à
+      // la fin de la ligne (libellé gras + valeur, ou l'inverse). Un mot gras au
+      // milieu, ou des mots gras éparpillés, sont du bruit de mesure.
+      const flags = rated.map((i) => i.ratio >= boldMixed);
+      const first = flags.indexOf(true);
+      const last = flags.lastIndexOf(true);
+      const contiguous = flags.slice(first, last + 1).every(Boolean);
+      const touchesEdge = first === 0 || last === flags.length - 1;
+      const noAmbiguousBold = strongBold.every((i) => i.ratio >= boldMixed);
+      mode = contiguous && touchesEdge && noAmbiguousBold && chars(strongBold) >= 2 ? 'mixed' : 'regular';
+    }
+
+    if (mode === 'bold') {
+      for (const i of row.items) i.bold = true;
+    } else if (mode === 'regular') {
+      for (const i of row.items) i.bold = false;
+    } else {
+      let last = false;
+      for (const i of row.items) {
+        const isRated = typeof i.ratio === 'number' && alnumCount(i.text) >= 2;
+        if (isRated && i.ratio >= boldMixed) last = true;
+        else if (isRated && i.ratio <= regMax) last = false;
+        // mot ambigu ou non mesuré : style du voisin de gauche
+        i.bold = last;
+      }
+    }
+  }
+}
+
 /**
  * Regroupe les mots OCR en segments horizontaux cohérents tout en gardant
  * solidaires les montants chiffrés et leur devise.
@@ -147,11 +247,16 @@ export function groupOcrWords(words) {
       ratio: w.ratio,
       bold: typeof w.bold === 'boolean' ? w.bold : undefined,
     }))
-    .sort((a, b) => a.y0 + a.y1 - (b.y0 + b.y1) || a.x0 - b.x0);
+    ;
+
+  // Redressement virtuel : on compare les hauteurs de ligne le long de la pente.
+  const slope = estimateSkew(items);
+  for (const it of items) it.cyd = (it.y0 + it.y1) / 2 - slope * ((it.x0 + it.x1) / 2);
+  items.sort((a, b) => a.cyd - b.cyd || a.x0 - b.x0);
 
   const rows = [];
   for (const it of items) {
-    const cy = (it.y0 + it.y1) / 2;
+    const cy = it.cyd;
     let row = null;
     for (const r of rows) {
       // Tolérance basée sur la hauteur de la ligne pour qu'un petit signe « - »
@@ -175,24 +280,12 @@ export function groupOcrWords(words) {
   }
 
   const segments = [];
+  for (const row of rows) row.items.sort((a, b) => a.x0 - b.x0);
+  decideWeights(
+    rows,
+    items.filter((i) => typeof i.ratio === 'number' && alnumCount(i.text) >= 2).map((i) => i.ratio)
+  );
   for (const row of rows) {
-    row.items.sort((a, b) => a.x0 - b.x0);
-    const rated = row.items.filter((i) => typeof i.ratio === 'number');
-    if (rated.length) {
-      const vals = rated.map((i) => i.ratio);
-      const mn = Math.min(...vals);
-      const mx = Math.max(...vals);
-      if (rated.length >= 2 && mx / Math.max(mn, 0.01) > 1.3) {
-        const mid = (mn + mx) / 2;
-        for (const i of rated) i.bold = i.ratio > mid;
-      } else {
-        for (const i of rated) {
-          if (i.ratio > 0.2) i.bold = true;
-          else if (i.ratio < 0.14) i.bold = false;
-        }
-      }
-    }
-
     let seg = null;
     for (const it of row.items) {
       const gap = seg ? it.x0 - seg.x1 : 0;
@@ -200,16 +293,9 @@ export function groupOcrWords(words) {
       const prevText = seg ? joinSegmentTokens(seg.items) : '';
       const keepAsAmount = seg ? isAmountContinuation(prevText, it.text, gap, maxH) : false;
 
-      const styleBreak =
-        !keepAsAmount &&
-        seg &&
-        typeof it.bold === 'boolean' &&
-        typeof seg.bold === 'boolean' &&
-        it.bold !== seg.bold;
+      const gapBreak = !keepAsAmount && gap > Math.max(maxH * 1.4, 10);
 
-      const gapBreak = !keepAsAmount && gap > Math.max(maxH * 0.85, 10);
-
-      if (!seg || styleBreak || gapBreak) {
+      if (!seg || gapBreak) {
         if (seg) segments.push(seg);
         seg = {
           x0: it.x0,
@@ -221,7 +307,6 @@ export function groupOcrWords(words) {
           bold: it.bold,
         };
       } else {
-        if (typeof seg.bold !== 'boolean' && typeof it.bold === 'boolean') seg.bold = it.bold;
         seg.items.push(it);
         seg.x1 = Math.max(seg.x1, it.x1);
         seg.y0 = Math.min(seg.y0, it.y0);
@@ -236,7 +321,8 @@ export function groupOcrWords(words) {
     .map((seg) => ({
       text: joinSegmentTokens(seg.items),
       bbox: { x0: seg.x0, y0: seg.y0, x1: seg.x1, y1: seg.y1 },
-      bold: seg.bold,
+      // Gras de ligne : seulement si tous les mots le sont ; sinon le style se lit mot par mot.
+      bold: seg.items.every((i) => i.bold === true),
       words: seg.items.map((i) => ({
         text: i.text,
         bbox: { x0: i.x0, y0: i.y0, x1: i.x1, y1: i.y1 },

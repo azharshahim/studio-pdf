@@ -144,7 +144,12 @@ async function inspectPdf(file) {
     const value = Array.isArray(arg) && typeof arg[0] === 'string' ? arg[0] : arg;
     fills.push(value);
   });
-  const fields = await doc.getFieldObjects();
+  // pdf.js 6 ne remplit plus getFieldObjects hors scripting : on lit les widgets de chaque page.
+  const fields = {};
+  for (let n = 1; n <= doc.numPages; n++) {
+    const annots = await (await doc.getPage(n)).getAnnotations();
+    for (const a of annots) if (a.fieldName) (fields[a.fieldName] ||= []).push({ type: a.fieldType, value: a.fieldValue });
+  }
   return {
     text: content.items.map((it) => it.str).join(' '),
     images: ops.fnArray.filter(

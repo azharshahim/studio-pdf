@@ -368,7 +368,9 @@ export class PdfEngine {
 
   destroy() {
     try {
-      this.doc?.destroy();
+      // pdf.js 6 : la libération passe par la tâche de chargement ; 5.x : par le document.
+      if (this.doc?.loadingTask?.destroy) this.doc.loadingTask.destroy();
+      else this.doc?.destroy?.();
     } catch {
       /* ignore */
     }
@@ -378,12 +380,9 @@ export class PdfEngine {
 
 /** Rectangle PDF (x, y, w, h) → rectangle CSS dans le repère du viewport. */
 export function pdfRectToViewportRect(bbox, viewport) {
-  const [x1, y1, x2, y2] = viewport.convertToViewportRectangle([
-    bbox.x,
-    bbox.y,
-    bbox.x + bbox.w,
-    bbox.y + bbox.h,
-  ]);
+  // pdf.js 6 a retiré convertToViewportRectangle : on convertit deux coins opposés.
+  const [x1, y1] = viewport.convertToViewportPoint(bbox.x, bbox.y);
+  const [x2, y2] = viewport.convertToViewportPoint(bbox.x + bbox.w, bbox.y + bbox.h);
   return {
     left: Math.min(x1, x2),
     top: Math.min(y1, y2),

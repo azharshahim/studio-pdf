@@ -118,7 +118,7 @@ test.describe('Signature numérique certifiée (PAdES) dans Remplir et signer', 
     const fullText = tc.items.map((i) => i.str).join(' ');
     expect(fullText).toContain('Clause validée et figée avant signature PAdES');
     expect(fullText).not.toContain('Ligne modifiable avant signature certifiée');
-    await parsedDoc.destroy();
+    await (parsedDoc.loadingTask?.destroy?.() ?? parsedDoc.destroy?.());
 
     // 7. Vérifie qu'aucun secret n'a été envoyé sur le réseau ni sauvegardé dans le stockage navigateur
     expect(externalRequests).toEqual([]);

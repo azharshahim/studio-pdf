@@ -94,6 +94,6 @@ describe('styles par caractère d’un bloc modifié', () => {
     expect(fills.some((f) => /#cc0000|204,0,0/i.test(f))).toBe(true);
     expect(fills.some((f) => /#000000|^0,0,0$/i.test(f))).toBe(true);
     expect(label.fontName).not.toBe(amount.fontName);
-    await doc.destroy();
+    await (doc.loadingTask?.destroy?.() ?? doc.destroy?.());
   });
 });

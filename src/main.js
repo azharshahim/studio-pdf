@@ -3941,7 +3941,7 @@ function editSignature(e) {
 /* ─────────────── Style des lignes de scan (police, gras) ─────────────── */
 
 /** Polices sans empattement proposées pour imiter un scan (par ordre de préférence). */
-const SCAN_FONTS = ['Arimo', 'Inter', 'DM Sans', 'Manrope', 'Nunito Sans', 'Roboto', 'Open Sans', 'DejaVu Sans', 'Lato', 'Source Sans 3', 'Fira Sans', 'PT Sans', 'Work Sans', 'IBM Plex Sans', 'Noto Sans', 'Cabin', 'Barlow'];
+const SCAN_FONTS = ['Arimo', 'Inter', 'DM Sans', 'Manrope', 'Nunito Sans', 'Roboto', 'Open Sans', 'DejaVu Sans', 'Lato', 'Source Sans 3', 'Fira Sans', 'PT Sans', 'Work Sans', 'IBM Plex Sans', 'Noto Sans', 'Cabin', 'Barlow', 'Roboto Condensed', 'Cousine', 'Courier Prime', 'Roboto Mono'];
 let scanFontsRequested = false;
 
 function preloadScanFonts() {

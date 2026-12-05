@@ -77,3 +77,19 @@ describe('gras prudent', () => {
     expect(segs[3].words.every((w) => w.bold === false)).toBe(true);
   });
 });
+
+import { decideWeights } from '../src/ocrGrouping.js';
+
+describe('gros titre dégradé', () => {
+  const mk = (text, h, ratio) => ({ text, h, ratio });
+  it('un grand titre à trait un peu épais est gras, un grand titre fin reste normal', () => {
+    const body = Array.from({ length: 8 }, () => ({ items: [mk('Texte courant', 20, 0.13)] }));
+    const bigBold = { items: [mk('Acompte', 44, 0.16), mk('versé', 44, 0.165)] };
+    const bigThin = { items: [mk('Facture', 44, 0.12)] };
+    const pageRatios = [...body.flatMap((r) => r.items.map((i) => i.ratio)), 0.16, 0.165, 0.12];
+    decideWeights([...body, bigBold, bigThin], pageRatios);
+    expect(bigBold.items.every((i) => i.bold)).toBe(true);
+    expect(bigThin.items.every((i) => !i.bold)).toBe(true);
+    expect(body.every((r) => !r.items[0].bold)).toBe(true);
+  });
+});

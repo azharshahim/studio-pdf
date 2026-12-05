@@ -186,9 +186,20 @@ export function decideWeights(rows, pageRatios) {
   const boldMixed = Math.max(0.21, m * 1.35);
   const regMax = Math.max(0.16, m * 1.1);
 
+  const allH = rows.flatMap((r) => r.items.map((i) => i.h || 0)).filter((h) => h > 0);
+  const medH = allH.length ? medianOf(allH) : 0;
+
   for (const row of rows) {
     const rated = row.items.filter((i) => typeof i.ratio === 'number' && alnumCount(i.text) >= 2);
     if (!rated.length) continue;
+    // Gros titre : sur un scan dégradé, le trait d'un grand titre gras ressort moins
+    // (flou, binarisation) ; on abaisse le seuil, mais seulement pour des lignes
+    // nettement plus hautes que le texte courant et dont tous les mots sont un peu épais.
+    const rowH = medianOf(row.items.map((i) => i.h || 0));
+    if (medH && rowH >= medH * 1.5 && rated.every((i) => i.ratio >= Math.max(0.15, m * 1.1))) {
+      for (const i of row.items) i.bold = true;
+      continue;
+    }
     const strongBold = rated.filter((i) => i.ratio >= boldMin);
     const strongReg = rated.filter((i) => i.ratio <= regMax);
     const chars = (list) => list.reduce((acc, i) => acc + alnumCount(i.text), 0);

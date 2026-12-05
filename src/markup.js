@@ -935,5 +935,3 @@ export const STAMP_PRESETS = [
   { id: 'urgent', text: 'URGENT', color: '#ea580c' },
 ];
 
-/** Petites icônes utilisées par les barres d'outils. */
-export const toolIcon = (name) => icon(name, 18);

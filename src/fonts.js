@@ -98,10 +98,6 @@ export function localFontsEnabled() {
     return false;
   }
 }
-export function localFontIds() {
-  return [...localFaces.keys()];
-}
-
 function variantKey(style = '') {
   const st = style.toLowerCase();
   const bold = /bold|black|heavy/.test(st) && !/semi|demi/.test(st);
@@ -205,11 +201,6 @@ export function catalogFile(id, bold, italic) {
   }[wanted];
   for (const key of chain) if (files[key]) return files[key];
   return files.n;
-}
-
-/** Famille CSS pour l'aperçu à l'écran, ou null si ce n'est pas une police du catalogue. */
-export function catalogCss(id) {
-  return byId.get(id)?.css || null;
 }
 
 /**

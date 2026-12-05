@@ -39,6 +39,8 @@ import { groupLinesIntoParagraphs, buildUnitFromGroup, wrapTextToWidth } from '.
 import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromTokens, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
 import { groupOcrWords } from './ocrGrouping.js';
+import { createDocToolsUi } from './docToolsUi.js';
+import { itemsToText } from './docTools.js';
 import {
   renderPagesGrid,
   estimateCompression,
@@ -2783,6 +2785,9 @@ function openDocMenu() {
     { id: 'compress', icon: 'compress', title: 'menu.compress', hint: 'menu.compressHint' },
     { id: 'convert', icon: 'convert', title: 'menu.convert', hint: 'menu.convertHint' },
     { id: 'password', icon: 'lock', title: 'menu.password', hint: 'menu.passwordHint' },
+    { id: 'headerfooter', icon: 'fileText', title: 'dt.hf.menu', hint: 'dt.hf.menuHint' },
+    { id: 'bookmarks', icon: 'note', title: 'dt.bm.title', hint: 'dt.bm.menuHint' },
+    { id: 'compare', icon: 'searchDoc', title: 'dt.cmp.title', hint: 'dt.cmp.menuHint' },
     { id: 'search', icon: 'search', title: 'menu.search', hint: 'menu.searchHint' },
   ];
   const rows = items
@@ -2817,6 +2822,9 @@ function openDocMenu() {
         else if (id === 'compress') openCompressTool();
         else if (id === 'convert') openConvertTool();
         else if (id === 'password') openProtectTool();
+        else if (id === 'headerfooter') docToolsUi.openHeaderFooterTool();
+        else if (id === 'bookmarks') docToolsUi.openBookmarksTool();
+        else if (id === 'compare') docToolsUi.openCompareTool();
         else if (id === 'search') openSearch();
       }, 260);
     });
@@ -8185,6 +8193,44 @@ async function compressDocument(level) {
 
 /* ─────────────────────────── Protection / filigrane ─────────────────────────── */
 
+const docToolsUi = createDocToolsUi({
+  state,
+  t,
+  icon,
+  openSheet,
+  closeSheet,
+  toolHeader,
+  pushLoading,
+  popLoading,
+  toast,
+  U,
+  currentDocumentSource,
+  routeTo,
+  ensureAllLines,
+  getPageText: (n) => getPageText(n),
+  goToPage: (n) => goToPage(n),
+  openPdfBytes: (bytes, name) => openPdfBytes(bytes, name),
+  pickFile: () => els.fileInput.click(),
+  extractTextOfFile,
+});
+
+/** Texte de chaque page d'un PDF (lecture seule, hors document ouvert). */
+async function extractTextOfFile(bytes) {
+  const eng = new PdfEngine(bytes.slice());
+  await eng.load();
+  const count = eng.numPages;
+  const texts = [];
+  try {
+    for (let n = 1; n <= count; n++) {
+      const page = await eng.getPage(n);
+      texts.push(itemsToText((await page.getTextContent()).items));
+    }
+  } finally {
+    eng.destroy();
+  }
+  return { texts, count };
+}
+
 function openProtectTool() {
   routeTo('doc');
   if (!state.engine) {
@@ -8207,12 +8253,13 @@ function openProtectTool() {
         <input type="range" id="watermarkOpacity" min="6" max="60" value="18" />
       </label>
       <button class="btn primary wide" id="applyWatermark" type="button">${icon('shield', 16)}<span>${t('protect.apply')}</span></button>
-      <div class="callout warn small">
-        <p>${t('protect.passwordNote')}</p>
+      ${docToolsUi.passwordSectionHtml()}
+      <div class="callout small">
         <label class="check compact"><input type="checkbox" id="lockApp" /><span>${t('protect.lockApp')}</span></label>
       </div>`,
   });
   if (!body) return;
+  docToolsUi.bindPasswordSection(body);
   body.querySelectorAll('[data-watermark]').forEach((chip) => {
     chip.addEventListener('click', () => {
       body.querySelector('#watermarkText').value = chip.dataset.watermark;
@@ -8280,6 +8327,7 @@ function openConvertTool() {
       <div class="sheet-list">
         <button class="sheet-row" data-convert="png" type="button"><span class="sheet-row-icon">${icon('image', 18)}</span><span class="sheet-row-text"><strong>${t('convert.png')}</strong><span>${t('convert.pngHint')}</span></span></button>
         <button class="sheet-row" data-convert="jpg" type="button"><span class="sheet-row-icon">${icon('image', 18)}</span><span class="sheet-row-text"><strong>${t('convert.jpg')}</strong><span>${t('convert.jpgHint')}</span></span></button>
+        <button class="sheet-row" data-convert="docx" type="button"><span class="sheet-row-icon">${icon('fileText', 18)}</span><span class="sheet-row-text"><strong>${t('dt.word.title')}</strong><span>${t('dt.word.hint')}</span></span></button>
         <button class="sheet-row" data-convert="txt" type="button"><span class="sheet-row-icon">${icon('fileText', 18)}</span><span class="sheet-row-text"><strong>${t('convert.txt')}</strong><span>${t('convert.txtHint')}</span></span></button>
         <button class="sheet-row" data-convert="pdf" type="button"><span class="sheet-row-icon">${icon('file', 18)}</span><span class="sheet-row-text"><strong>${t('convert.pdf')}</strong><span>${t('convert.pdfHint')}</span></span></button>
       </div>`,
@@ -8290,6 +8338,7 @@ function openConvertTool() {
       const kind = btn.dataset.convert;
       closeSheet();
       if (kind === 'txt') return handleExportText();
+      if (kind === 'docx') return docToolsUi.exportWord();
       if (kind === 'pdf') return downloadModifiedPdf();
       pushLoading(t('convert.working'));
       let src = null;

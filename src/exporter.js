@@ -983,14 +983,6 @@ function dataUrlBytes(src) {
   return { mime: match[1], bytes };
 }
 
-/** Convertit un tracé de points PDF en chemin SVG (repère PDF, y vers le haut). */
-export function pointsToSvgPath(points = []) {
-  if (!points.length) return '';
-  return points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
-    .join(' ');
-}
-
 /**
  * Dessine les objets (annotations, signatures, tampons, images) sur le PDF.
  * Les bbox sont exprimées en points PDF avec l'origine en bas à gauche.

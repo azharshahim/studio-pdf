@@ -38,3 +38,22 @@ describe('redressement', () => {
     expect(deskewFromGray(new Float32Array(100 * 100).fill(255), 100, 100).angle).toBe(0);
   });
 });
+
+import { coverPoint, quadsStable } from '../src/docScan.js';
+describe('caméra en direct', () => {
+  it('coverPoint : vidéo 4:3 dans une zone portrait (recadrage centré)', () => {
+    // vidéo 400×300 dans 200×400 : échelle 400/300, largeur affichée 533, décalage -166.7
+    const p = coverPoint({ x: 0.5, y: 0.5 }, 400, 300, 200, 400);
+    expect(p.x).toBeCloseTo(100, 0);
+    expect(p.y).toBeCloseTo(200, 0);
+    const c = coverPoint({ x: 0, y: 0 }, 400, 300, 200, 400);
+    expect(c.x).toBeCloseTo(-166.7, 0);
+    expect(c.y).toBeCloseTo(0, 0);
+  });
+  it('quadsStable', () => {
+    const q = [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.9 }, { x: 0.1, y: 0.9 }];
+    expect(quadsStable(q, q.map((p) => ({ x: p.x + 0.005, y: p.y })))).toBe(true);
+    expect(quadsStable(q, q.map((p) => ({ x: p.x + 0.1, y: p.y })))).toBe(false);
+    expect(quadsStable(null, q)).toBe(false);
+  });
+});

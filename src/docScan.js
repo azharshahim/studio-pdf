@@ -526,3 +526,17 @@ export function rotateSmall(canvas, deg) {
   ctx.drawImage(canvas, -W / 2, -H / 2);
   return c;
 }
+
+/**
+ * Position à l'écran (px) d'un point normalisé (0..1) d'une vidéo affichée en
+ * `object-fit: cover` dans une zone `boxW × boxH`.
+ */
+export function coverPoint(p, vw, vh, boxW, boxH) {
+  const s = Math.max(boxW / vw, boxH / vh);
+  return { x: p.x * vw * s + (boxW - vw * s) / 2, y: p.y * vh * s + (boxH - vh * s) / 2 };
+}
+
+/** Deux cadres sont « stables » si aucun coin ne bouge de plus de `tol` (fraction de l'image). */
+export function quadsStable(a, b, tol = 0.02) {
+  return !!a && !!b && a.every((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y) <= tol);
+}

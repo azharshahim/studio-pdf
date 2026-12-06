@@ -4,7 +4,7 @@
  * puis création du PDF. Branché par main.js avec son contexte.
  */
 import { applyFilter, buildPdfFromJpegs, canvasToJpeg, fileToCanvas, rotateCanvas } from './photoPdf.js';
-import { deskewAngle, detectQuad, fullQuad, isFullQuad, orderQuad, quadIsUsable, rotateSmall, warpCanvas } from './docScan.js';
+import { coverPoint, deskewAngle, detectQuad, quadsStable, fullQuad, isFullQuad, orderQuad, quadIsUsable, rotateSmall, warpCanvas } from './docScan.js';
 import { getOcrEngine, recognizeCanvas } from './ocrEngine.js';
 
 const FILTERS = [
@@ -402,9 +402,11 @@ export function createPhotoEditor(ctx) {
   }
 
   /* ───── Caméra intégrée : vidéo en direct, torche, rafale ───── */
-  const cam = { stream: null, timer: null, burst: false, busy: false, count: 0 };
+  const cam = { stream: null, timer: null, burst: false, busy: false, count: 0, live: null };
 
   function stopCam() {
+    clearTimeout(cam.live);
+    cam.live = null;
     clearInterval(cam.timer);
     cam.timer = null;
     cam.burst = false;
@@ -423,7 +425,7 @@ export function createPhotoEditor(ctx) {
       className: 'pe-body',
       onClose: stopCam,
       html: `<div class="pc">
-        <div class="pc-stage"><video id="pcVideo" playsinline autoplay muted></video><div class="pc-frame"><i></i><i></i><i></i><i></i></div>
+        <div class="pc-stage"><video id="pcVideo" playsinline autoplay muted></video><div class="pc-frame"><i></i><i></i><i></i><i></i></div><svg class="pc-live" id="pcLive"><polygon id="pcPoly" points="" /></svg>
           <div class="pc-top"><span class="pc-pill" id="pcCount">0</span>
             <button class="pc-btn" id="pcTorch" type="button" hidden aria-label="${t('pe.torch')}">${icon('sun', 22)}</button></div>
           <div class="pc-hint" id="pcHint">${t('pe.camHint')}</div><div class="pc-flash" id="pcFlash"></div></div>
@@ -466,6 +468,44 @@ export function createPhotoEditor(ctx) {
       }
     });
 
+    // Détection en direct du document : contour sur la vidéo, vert quand il ne bouge plus.
+    const stageEl = q('.pc-stage');
+    const live = q('#pcLive');
+    const poly = q('#pcPoly');
+    const hint = q('#pcHint');
+    const probe = document.createElement('canvas');
+    let last = null;
+    let still = 0;
+    const setHint = () => {
+      hint.textContent = cam.burst ? t('pe.burstHint') : still >= 2 ? t('pe.camStill') : last ? t('pe.camFound') : t('pe.camHint');
+    };
+    const detect = () => {
+      if (!cam.stream) return;
+      cam.live = setTimeout(detect, 350);
+      if (cam.busy || !video.videoWidth) return;
+      const k = 320 / Math.max(video.videoWidth, video.videoHeight);
+      probe.width = Math.max(8, Math.round(video.videoWidth * k));
+      probe.height = Math.max(8, Math.round(video.videoHeight * k));
+      probe.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0, probe.width, probe.height);
+      let quad = null;
+      try {
+        quad = detectQuad(probe, 320);
+      } catch {
+        quad = null;
+      }
+      if (quad && isFullQuad(quad)) quad = null;
+      still = quadsStable(quad, last) ? still + 1 : 0;
+      last = quad;
+      const bw = stageEl.clientWidth;
+      const bh = stageEl.clientHeight;
+      live.setAttribute('viewBox', `0 0 ${bw} ${bh}`);
+      poly.setAttribute('points', quad ? quad.map((p) => { const c = coverPoint(p, video.videoWidth, video.videoHeight, bw, bh); return `${Math.round(c.x)},${Math.round(c.y)}`; }).join(' ') : '');
+      stageEl.classList.toggle('has-quad', !!quad);
+      live.classList.toggle('ok', still >= 2);
+      setHint();
+    };
+    cam.live = setTimeout(detect, 400);
+
     const count = () => {
       q('#pcCount').textContent = String(cam.count);
     };
@@ -503,7 +543,7 @@ export function createPhotoEditor(ctx) {
       burstBtn.setAttribute('aria-pressed', String(cam.burst));
       clearInterval(cam.timer);
       cam.timer = null;
-      q('#pcHint').textContent = cam.burst ? t('pe.burstHint') : t('pe.camHint');
+      setHint();
       if (cam.burst) {
         cam.timer = setInterval(async () => {
           await shoot();

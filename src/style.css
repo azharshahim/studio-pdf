@@ -6725,3 +6725,24 @@ body:not(.reading) .overlay {
 .pe-chip:disabled { opacity: 0.55; }
 .pe-test { font-size: 13px; margin: 2px 4px 8px; }
 .pe-test[hidden] { display: none; }
+
+.pc-live {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pc-live polygon {
+  fill: rgba(37, 99, 235, 0.18);
+  stroke: #60a5fa;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.pc-live.ok polygon {
+  fill: rgba(34, 197, 94, 0.22);
+  stroke: #22c55e;
+}
+.pc-stage.has-quad .pc-frame {
+  opacity: 0;
+}

@@ -143,4 +143,37 @@ test.describe('Photos en PDF', () => {
     await page.locator('#peTest').tap();
     await expect(page.locator('#peTestOut')).toContainText('%', { timeout: 60_000 });
   });
+
+  test('caméra : le document est détecté en direct et entouré', async ({ page, context }) => {
+    await context.grantPermissions(['camera']);
+    // Caméra simulée : une feuille blanche inclinée sur fond sombre.
+    await page.addInitScript(() => {
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 480;
+      const x = c.getContext('2d');
+      const draw = () => {
+        x.fillStyle = '#2a2d33';
+        x.fillRect(0, 0, 640, 480);
+        x.fillStyle = '#f4f1ea';
+        x.beginPath();
+        x.moveTo(150, 60);
+        x.lineTo(500, 85);
+        x.lineTo(470, 420);
+        x.lineTo(130, 395);
+        x.closePath();
+        x.fill();
+        requestAnimationFrame(draw);
+      };
+      draw();
+      navigator.mediaDevices.getUserMedia = async () => c.captureStream(15);
+    });
+    await gotoApp(page);
+    await page.locator('#homePhotos').tap();
+    await page.locator('#photoCamera').tap();
+    await expect(page.locator('#pcLive.ok')).toBeVisible({ timeout: 20_000 });
+    const pts = await page.locator('#pcPoly').getAttribute('points');
+    expect(pts.trim().split(/\s+/)).toHaveLength(4);
+    await expect(page.locator('#pcHint')).toContainText('photographier');
+  });
 });

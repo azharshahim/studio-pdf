@@ -4,12 +4,15 @@
  * puis création du PDF. Branché par main.js avec son contexte.
  */
 import { applyFilter, buildPdfFromJpegs, canvasToJpeg, fileToCanvas, rotateCanvas } from './photoPdf.js';
-import { detectQuad, fullQuad, isFullQuad, orderQuad, quadIsUsable, warpCanvas } from './docScan.js';
+import { coverPoint, deskewAngle, detectQuad, quadsStable, fullQuad, isFullQuad, orderQuad, quadIsUsable, rotateSmall, warpCanvas } from './docScan.js';
+import { getOcrEngine, recognizeCanvas } from './ocrEngine.js';
 
 const FILTERS = [
   ['magic', 'pe.fMagic'],
   ['color', 'photos.filterColor'],
   ['shadow', 'pe.fShadow'],
+  ['vivid', 'pe.fVivid'],
+  ['ink', 'pe.fInk'],
   ['document', 'photos.filterDoc'],
   ['bw', 'photos.filterBw'],
 ];
@@ -45,6 +48,20 @@ export function createPhotoEditor(ctx) {
     return canvas;
   }
 
+  /** Redresse l'inclinaison du texte si elle a été détectée et que l'option est active. */
+  function straighten(canvas, page) {
+    return page.straighten && page.skew ? rotateSmall(canvas, page.skew) : canvas;
+  }
+
+  async function refreshSkew(page) {
+    try {
+      const view = rotateCanvas(await getView(page), page.rot);
+      page.skew = deskewAngle(warpCanvas(view, page.quad, 480));
+    } catch {
+      page.skew = 0;
+    }
+  }
+
   /** Tourne le cadre d'un quart de tour avec l'image (sens horaire). */
   function rotateQuad(quad) {
     return orderQuad(quad.map((p) => ({ x: 1 - p.y, y: p.x })));
@@ -65,8 +82,10 @@ export function createPhotoEditor(ctx) {
         const viewJpeg = await canvasToJpeg(view, 0.85);
         const quad = detectQuad(view);
         const id = U.uid('ph');
-        job.pages.push({ id, jpeg, viewJpeg, rot: 0, quad: quad || fullQuad(), detected: !!quad, filter: 'magic' });
+        const page = { id, jpeg, viewJpeg, rot: 0, quad: quad || fullQuad(), detected: !!quad, filter: 'magic', skew: 0, straighten: true };
         viewCache.set(id, view);
+        await refreshSkew(page);
+        job.pages.push(page);
         full.width = full.height = 1; // libère la mémoire du grand canevas
       } catch {
         bad++;
@@ -100,6 +119,7 @@ export function createPhotoEditor(ctx) {
 
   /* ───── 1. Choix de la source ───── */
   function showSource() {
+    stopCam();
     const body = openSheet({
       title: t('photos.title'),
       html: `<p class="muted pe-hint">${t('pe.sourceHint')}</p>
@@ -111,7 +131,7 @@ export function createPhotoEditor(ctx) {
     if (!body) return;
     const go = (ok) => ok && showEditor();
     body.querySelector('#photoGallery').addEventListener('click', () => pick(false, go));
-    body.querySelector('#photoCamera').addEventListener('click', () => pick(true, go));
+    body.querySelector('#photoCamera').addEventListener('click', () => (canCamera() ? showCamera() : pick(true, go)));
   }
 
   /* ───── 2. Édition page par page ───── */
@@ -119,11 +139,12 @@ export function createPhotoEditor(ctx) {
     const view = await getView(page);
     const rotated = rotateCanvas(view, page.rot);
     if (mode === 'frame') return rotated;
-    const warped = warpCanvas(rotated, page.quad, 900);
+    const warped = straighten(warpCanvas(rotated, page.quad, 900), page);
     return applyFilter(warped, page.filter);
   }
 
   function showEditor() {
+    stopCam();
     if (!job.pages.length) return showSource();
     job.index = Math.min(Math.max(0, job.index), job.pages.length - 1);
     const page = job.pages[job.index];
@@ -190,17 +211,27 @@ export function createPhotoEditor(ctx) {
           showEditor();
         });
       } else {
-        tools.innerHTML = `<div class="pe-filters">${FILTERS.map(([v, k]) => `<button class="pe-filter ${page.filter === v ? 'on' : ''}" data-pe-filter="${v}" type="button"><img alt="" /><span>${t(k)}</span></button>`).join('')}
+        tools.innerHTML = `<div class="pe-chips pe-chips-look">
+            <button class="pe-chip ${page.straighten && page.skew ? 'on' : ''}" id="peStraight" type="button" ${page.skew ? '' : 'disabled'}>${page.skew ? t('pe.straighten', { a: String(page.skew) }) : t('pe.straight')}</button>
+            <button class="pe-chip" id="peTest" type="button">${t('pe.test')}</button>
+          </div>
+          <p class="pe-test muted" id="peTestOut" hidden></p>
+          <div class="pe-filters">${FILTERS.map(([v, k]) => `<button class="pe-filter ${page.filter === v ? 'on' : ''}" data-pe-filter="${v}" type="button"><img alt="" /><span>${t(k)}</span></button>`).join('')}
           <label class="pe-all"><input type="checkbox" id="peAll" ${job.applyAll ? 'checked' : ''} /><span>${t('pe.all')}</span></label></div>`;
         // Vignettes en direct : l'aperçu de chaque filtre sur la page courante.
         (async () => {
           const view = rotateCanvas(await getView(page), page.rot);
-          const small = warpCanvas(view, page.quad, 150);
+          const small = straighten(warpCanvas(view, page.quad, 150), page);
           tools.querySelectorAll('.pe-filter').forEach((b) => {
             const img = b.querySelector('img');
             if (img) img.src = applyFilter(small, b.dataset.peFilter).toDataURL('image/jpeg', 0.6);
           });
         })().catch(() => {});
+        tools.querySelector('#peStraight').addEventListener('click', () => {
+          page.straighten = !page.straighten;
+          showEditor();
+        });
+        tools.querySelector('#peTest').addEventListener('click', () => testReading(page, tools.querySelector('#peTestOut')));
         tools.querySelectorAll('[data-pe-filter]').forEach((b) =>
           b.addEventListener('click', () => {
             const value = b.dataset.peFilter;
@@ -247,7 +278,7 @@ export function createPhotoEditor(ctx) {
     let filtered = null;
     const showCompare = async (on) => {
       const view = rotateCanvas(await getView(page), page.rot);
-      const src = on ? warpCanvas(view, page.quad, 900) : filtered;
+      const src = on ? straighten(warpCanvas(view, page.quad, 900), page) : filtered;
       if (src) fit(src);
     };
     cmp.addEventListener('pointerdown', async (ev) => {
@@ -319,8 +350,9 @@ export function createPhotoEditor(ctx) {
       job.mode = 'frame';
       showEditor();
     });
-    q('#peTabLook').addEventListener('click', () => {
+    q('#peTabLook').addEventListener('click', async () => {
       job.mode = 'look';
+      await refreshSkew(page);
       showEditor();
     });
     q('#peRotate').addEventListener('click', () => {
@@ -345,6 +377,186 @@ export function createPhotoEditor(ctx) {
     });
     q('#peAdd').addEventListener('click', () => pick(false, (ok) => (ok ? showEditor() : null)));
     q('#peFinish').addEventListener('click', showFinish);
+  }
+
+  /** Compare la lecture (OCR) de la page sans filtre puis avec le filtre choisi. */
+  async function testReading(page, out) {
+    if (!out) return;
+    out.hidden = false;
+    out.textContent = t('pe.testing');
+    try {
+      const view = rotateCanvas(await getView(page), page.rot);
+      const base = straighten(warpCanvas(view, page.quad, 1000), page);
+      const langs = ['fra', 'eng'];
+      const a = await recognizeCanvas(base, langs);
+      const same = page.filter === 'color';
+      const b = same ? a : await recognizeCanvas(applyFilter(base, page.filter), langs);
+      const fmt = (r) => `${Math.round(r.confidence || 0)} % · ${r.words.length} ${t('pe.words')}`;
+      out.textContent = same
+        ? t('pe.testSame', { a: fmt(a) })
+        : t('pe.testResult', { a: fmt(a), b: fmt(b), f: t(FILTERS.find(([v]) => v === page.filter)?.[1] || 'pe.look') });
+    } catch (err) {
+      console.warn('[photos] test lecture', err);
+      out.textContent = t('pe.testFail');
+    }
+  }
+
+  /* ───── Caméra intégrée : vidéo en direct, torche, rafale ───── */
+  const cam = { stream: null, timer: null, burst: false, busy: false, count: 0, live: null };
+
+  function stopCam() {
+    clearTimeout(cam.live);
+    cam.live = null;
+    clearInterval(cam.timer);
+    cam.timer = null;
+    cam.burst = false;
+    cam.stream?.getTracks().forEach((tr) => tr.stop());
+    cam.stream = null;
+  }
+
+  const canCamera = () => !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia);
+
+  async function showCamera() {
+    stopCam();
+    cam.count = 0;
+    const body = openSheet({
+      title: t('pe.camTitle'),
+      size: 'full',
+      className: 'pe-body',
+      onClose: stopCam,
+      html: `<div class="pc">
+        <div class="pc-stage"><video id="pcVideo" playsinline autoplay muted></video><div class="pc-frame"><i></i><i></i><i></i><i></i></div><svg class="pc-live" id="pcLive"><polygon id="pcPoly" points="" /></svg>
+          <div class="pc-top"><span class="pc-pill" id="pcCount">0</span>
+            <button class="pc-btn" id="pcTorch" type="button" hidden aria-label="${t('pe.torch')}">${icon('sun', 22)}</button></div>
+          <div class="pc-hint" id="pcHint">${t('pe.camHint')}</div><div class="pc-flash" id="pcFlash"></div></div>
+        <div class="pc-bar">
+          <button class="pe-act" id="pcGallery" type="button">${icon('image', 22)}<span>${t('photos.gallery')}</span></button>
+          <button class="pc-shutter" id="pcShoot" type="button" aria-label="${t('pe.shoot')}"><i></i></button>
+          <button class="pe-act" id="pcBurst" type="button" aria-pressed="false">${icon('layers', 22)}<span>${t('pe.burst')}</span></button>
+          <button class="pe-done" id="pcDone" type="button" aria-label="${t('pe.camDone')}">${icon('check', 24)}</button>
+        </div>
+      </div>`,
+    });
+    if (!body) return;
+    const q = (sel) => body.querySelector(sel);
+    const video = q('#pcVideo');
+    try {
+      cam.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } },
+      });
+      video.srcObject = cam.stream;
+      await video.play().catch(() => {});
+    } catch (err) {
+      console.warn('[photos] caméra', err);
+      stopCam();
+      toast(t('pe.camFail'), 'warn', { duration: 5000 });
+      return showSource();
+    }
+    const track = cam.stream.getVideoTracks()[0];
+    const caps = track?.getCapabilities ? track.getCapabilities() : {};
+    const torchBtn = q('#pcTorch');
+    torchBtn.hidden = !caps.torch;
+    let torchOn = false;
+    torchBtn.addEventListener('click', async () => {
+      torchOn = !torchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+        torchBtn.classList.toggle('on', torchOn);
+      } catch {
+        torchOn = false;
+      }
+    });
+
+    // Détection en direct du document : contour sur la vidéo, vert quand il ne bouge plus.
+    const stageEl = q('.pc-stage');
+    const live = q('#pcLive');
+    const poly = q('#pcPoly');
+    const hint = q('#pcHint');
+    const probe = document.createElement('canvas');
+    let last = null;
+    let still = 0;
+    const setHint = () => {
+      hint.textContent = cam.burst ? t('pe.burstHint') : still >= 2 ? t('pe.camStill') : last ? t('pe.camFound') : t('pe.camHint');
+    };
+    const detect = () => {
+      if (!cam.stream) return;
+      cam.live = setTimeout(detect, 350);
+      if (cam.busy || !video.videoWidth) return;
+      const k = 320 / Math.max(video.videoWidth, video.videoHeight);
+      probe.width = Math.max(8, Math.round(video.videoWidth * k));
+      probe.height = Math.max(8, Math.round(video.videoHeight * k));
+      probe.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0, probe.width, probe.height);
+      let quad = null;
+      try {
+        quad = detectQuad(probe, 320);
+      } catch {
+        quad = null;
+      }
+      if (quad && isFullQuad(quad)) quad = null;
+      still = quadsStable(quad, last) ? still + 1 : 0;
+      last = quad;
+      const bw = stageEl.clientWidth;
+      const bh = stageEl.clientHeight;
+      live.setAttribute('viewBox', `0 0 ${bw} ${bh}`);
+      poly.setAttribute('points', quad ? quad.map((p) => { const c = coverPoint(p, video.videoWidth, video.videoHeight, bw, bh); return `${Math.round(c.x)},${Math.round(c.y)}`; }).join(' ') : '');
+      stageEl.classList.toggle('has-quad', !!quad);
+      live.classList.toggle('ok', still >= 2);
+      setHint();
+    };
+    cam.live = setTimeout(detect, 400);
+
+    const count = () => {
+      q('#pcCount').textContent = String(cam.count);
+    };
+    const shoot = async () => {
+      if (cam.busy || !video.videoWidth) return;
+      cam.busy = true;
+      try {
+        const c = document.createElement('canvas');
+        c.width = video.videoWidth;
+        c.height = video.videoHeight;
+        c.getContext('2d').drawImage(video, 0, 0);
+        const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
+        const flash = q('#pcFlash');
+        if (flash) {
+          flash.classList.add('on');
+          setTimeout(() => flash.classList.remove('on'), 120);
+        }
+        if (blob && (await addFiles([new File([blob], 'photo.jpg', { type: 'image/jpeg' })]))) {
+          cam.count++;
+          count();
+        }
+      } finally {
+        cam.busy = false;
+      }
+    };
+    const finish = () => {
+      stopCam();
+      if (job.pages.length) showEditor();
+      else showSource();
+    };
+    const burstBtn = q('#pcBurst');
+    burstBtn.addEventListener('click', () => {
+      cam.burst = !cam.burst;
+      burstBtn.classList.toggle('on', cam.burst);
+      burstBtn.setAttribute('aria-pressed', String(cam.burst));
+      clearInterval(cam.timer);
+      cam.timer = null;
+      setHint();
+      if (cam.burst) {
+        cam.timer = setInterval(async () => {
+          await shoot();
+          if (cam.count >= 20) finish();
+        }, 2200);
+      }
+    });
+    q('#pcShoot').addEventListener('click', shoot);
+    q('#pcDone').addEventListener('click', finish);
+    q('#pcGallery').addEventListener('click', () => {
+      stopCam();
+      pick(false, (ok) => (ok ? showEditor() : showSource()));
+    });
   }
 
   /* ───── 3. Nom, format, création ───── */
@@ -411,7 +623,7 @@ export function createPhotoEditor(ctx) {
       }
       reset();
       // Ouvert en modification : l'OCR des pages démarre tout de suite, le texte devient modifiable.
-      await openPdfBytes(new Uint8Array(bytes), name, '', { readOnly: false });
+      await openPdfBytes(new Uint8Array(bytes), name, '', { readOnly: false, ocrEngine: 'paddle' });
       routeTo('doc');
       toast(t('photos.done', { n: String(count) }), 'success', { duration: 5000 });
     });
@@ -422,7 +634,7 @@ export function createPhotoEditor(ctx) {
     for (const p of job.pages) {
       const full = await fileToCanvas(new Blob([p.jpeg], { type: 'image/jpeg' }), 2200);
       const rotated = rotateCanvas(full, p.rot);
-      const warped = warpCanvas(rotated, p.quad, 2200);
+      const warped = straighten(warpCanvas(rotated, p.quad, 2200), p);
       const filtered = applyFilter(warped, p.filter);
       pages.push({ jpeg: await canvasToJpeg(filtered, 0.85), width: filtered.width, height: filtered.height });
       full.width = full.height = 1;

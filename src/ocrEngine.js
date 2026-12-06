@@ -9,9 +9,22 @@ let workerLangs = null;
 let initPromise = null;
 let activeLogger = null;
 let paddleBroken = false;
+let engineOverride = null;
+
+/** Exécute `fn` avec un moteur imposé (sans toucher au réglage de l'utilisateur). */
+export async function withOcrEngine(engine, fn) {
+  const prev = engineOverride;
+  engineOverride = engine === 'paddle' ? 'paddle' : null;
+  try {
+    return await fn();
+  } finally {
+    engineOverride = prev;
+  }
+}
 
 /** Moteur OCR choisi : 'tesseract' (par défaut, plus rapide) ou 'paddle' (PaddleOCR, plus précis sur photos). */
 export function getOcrEngine() {
+  if (engineOverride) return engineOverride;
   try {
     return localStorage.getItem('pdfstudio.ocr.engine') === 'paddle' ? 'paddle' : 'tesseract';
   } catch {

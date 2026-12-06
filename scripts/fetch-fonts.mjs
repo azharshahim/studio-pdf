@@ -10,6 +10,14 @@ import path from 'node:path';
 // [slug fontsource, libellé, groupe, famille CSS de repli, sous-ensemble]
 const LIST = [
   // Sans-serif
+  // Équivalents libres des polices Word / Adobe / système (mêmes largeurs ou style proche)
+  ['carlito', 'Carlito (≈ Calibri)', 'sans'], ['caladea', 'Caladea (≈ Cambria)', 'serif'],
+  ['comic-neue', 'Comic Neue (≈ Comic Sans)', 'hand'], ['jost', 'Jost (≈ Futura)', 'sans'],
+  ['questrial', 'Questrial (≈ Century Gothic)', 'sans'], ['pt-sans-narrow', 'PT Sans Narrow (≈ Arial Narrow)', 'sans'],
+  ['noto-sans-mono', 'Noto Sans Mono', 'mono'], ['fira-sans-condensed', 'Fira Sans Condensed', 'sans'],
+  ['overpass', 'Overpass', 'sans'], ['libre-franklin', 'Libre Franklin (≈ Franklin Gothic)', 'sans'],
+  ['public-sans', 'Public Sans', 'sans'], ['figtree', 'Figtree', 'sans'], ['outfit', 'Outfit', 'sans'],
+  ['lexend', 'Lexend', 'sans'], ['sora', 'Sora', 'sans'],
   ['inter', 'Inter', 'sans'], ['poppins', 'Poppins', 'sans'], ['nunito', 'Nunito', 'sans'],
   ['nunito-sans', 'Nunito Sans', 'sans'], ['source-sans-3', 'Source Sans 3', 'sans'],
   ['work-sans', 'Work Sans', 'sans'], ['raleway', 'Raleway', 'sans'], ['oswald', 'Oswald', 'sans'],
@@ -111,6 +119,9 @@ for (const [slug, label, group, subset = 'latin'] of LIST) {
   }
   manifest.push({ id: label.replace(/ \(.*\)$/, ''), label, group, slug, files });
 }
+// On garde les entrées ajoutées à la main (ex. DejaVu Sans) qui ne sont pas dans LIST.
+const prev = fs.existsSync(path.join(root, 'src/fontsMore.json')) ? JSON.parse(fs.readFileSync(path.join(root, 'src/fontsMore.json'), 'utf8')) : [];
+for (const old of prev) if (!manifest.some((m) => m.id === old.id)) manifest.push(old);
 fs.writeFileSync(path.join(root, 'src/fontsMore.json'), JSON.stringify(manifest, null, 1));
 const bytes = fs.readdirSync(out).reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0);
 console.log(`${manifest.length} polices, ${fs.readdirSync(out).length} fichiers, ${(bytes / 1048576).toFixed(1)} Mo`);

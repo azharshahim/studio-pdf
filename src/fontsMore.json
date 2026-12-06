@@ -1,5 +1,172 @@
 [
  {
+  "id": "Carlito",
+  "label": "Carlito (≈ Calibri)",
+  "group": "sans",
+  "slug": "carlito",
+  "files": {
+   "n": "carlito-n.woff2",
+   "b": "carlito-b.woff2",
+   "i": "carlito-i.woff2",
+   "bi": "carlito-bi.woff2"
+  }
+ },
+ {
+  "id": "Caladea",
+  "label": "Caladea (≈ Cambria)",
+  "group": "serif",
+  "slug": "caladea",
+  "files": {
+   "n": "caladea-n.woff2",
+   "b": "caladea-b.woff2",
+   "i": "caladea-i.woff2",
+   "bi": "caladea-bi.woff2"
+  }
+ },
+ {
+  "id": "Comic Neue",
+  "label": "Comic Neue (≈ Comic Sans)",
+  "group": "hand",
+  "slug": "comic-neue",
+  "files": {
+   "n": "comic-neue-n.woff2",
+   "b": "comic-neue-b.woff2",
+   "i": "comic-neue-i.woff2",
+   "bi": "comic-neue-bi.woff2"
+  }
+ },
+ {
+  "id": "Jost",
+  "label": "Jost (≈ Futura)",
+  "group": "sans",
+  "slug": "jost",
+  "files": {
+   "n": "jost-n.woff2",
+   "b": "jost-b.woff2",
+   "i": "jost-i.woff2",
+   "bi": "jost-bi.woff2"
+  }
+ },
+ {
+  "id": "Questrial",
+  "label": "Questrial (≈ Century Gothic)",
+  "group": "sans",
+  "slug": "questrial",
+  "files": {
+   "n": "questrial-n.woff2"
+  }
+ },
+ {
+  "id": "PT Sans Narrow",
+  "label": "PT Sans Narrow (≈ Arial Narrow)",
+  "group": "sans",
+  "slug": "pt-sans-narrow",
+  "files": {
+   "n": "pt-sans-narrow-n.woff2",
+   "b": "pt-sans-narrow-b.woff2"
+  }
+ },
+ {
+  "id": "Noto Sans Mono",
+  "label": "Noto Sans Mono",
+  "group": "mono",
+  "slug": "noto-sans-mono",
+  "files": {
+   "n": "noto-sans-mono-n.woff2",
+   "b": "noto-sans-mono-b.woff2"
+  }
+ },
+ {
+  "id": "Fira Sans Condensed",
+  "label": "Fira Sans Condensed",
+  "group": "sans",
+  "slug": "fira-sans-condensed",
+  "files": {
+   "n": "fira-sans-condensed-n.woff2",
+   "b": "fira-sans-condensed-b.woff2",
+   "i": "fira-sans-condensed-i.woff2",
+   "bi": "fira-sans-condensed-bi.woff2"
+  }
+ },
+ {
+  "id": "Overpass",
+  "label": "Overpass",
+  "group": "sans",
+  "slug": "overpass",
+  "files": {
+   "n": "overpass-n.woff2",
+   "b": "overpass-b.woff2",
+   "i": "overpass-i.woff2",
+   "bi": "overpass-bi.woff2"
+  }
+ },
+ {
+  "id": "Libre Franklin",
+  "label": "Libre Franklin (≈ Franklin Gothic)",
+  "group": "sans",
+  "slug": "libre-franklin",
+  "files": {
+   "n": "libre-franklin-n.woff2",
+   "b": "libre-franklin-b.woff2",
+   "i": "libre-franklin-i.woff2",
+   "bi": "libre-franklin-bi.woff2"
+  }
+ },
+ {
+  "id": "Public Sans",
+  "label": "Public Sans",
+  "group": "sans",
+  "slug": "public-sans",
+  "files": {
+   "n": "public-sans-n.woff2",
+   "b": "public-sans-b.woff2",
+   "i": "public-sans-i.woff2",
+   "bi": "public-sans-bi.woff2"
+  }
+ },
+ {
+  "id": "Figtree",
+  "label": "Figtree",
+  "group": "sans",
+  "slug": "figtree",
+  "files": {
+   "n": "figtree-n.woff2",
+   "b": "figtree-b.woff2",
+   "i": "figtree-i.woff2",
+   "bi": "figtree-bi.woff2"
+  }
+ },
+ {
+  "id": "Outfit",
+  "label": "Outfit",
+  "group": "sans",
+  "slug": "outfit",
+  "files": {
+   "n": "outfit-n.woff2",
+   "b": "outfit-b.woff2"
+  }
+ },
+ {
+  "id": "Lexend",
+  "label": "Lexend",
+  "group": "sans",
+  "slug": "lexend",
+  "files": {
+   "n": "lexend-n.woff2",
+   "b": "lexend-b.woff2"
+  }
+ },
+ {
+  "id": "Sora",
+  "label": "Sora",
+  "group": "sans",
+  "slug": "sora",
+  "files": {
+   "n": "sora-n.woff2",
+   "b": "sora-b.woff2"
+  }
+ },
+ {
   "id": "Inter",
   "label": "Inter",
   "group": "sans",

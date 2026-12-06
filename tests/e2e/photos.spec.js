@@ -60,7 +60,7 @@ test.describe('Photos en PDF', () => {
     await expect(page.locator('#peLoupe')).toBeHidden();
 
     await page.locator('#peTabLook').tap();
-    await expect(page.locator('[data-pe-filter]')).toHaveCount(5);
+    await expect(page.locator('[data-pe-filter]')).toHaveCount(7);
     await page.locator('[data-pe-filter="shadow"]').tap();
     await expect(page.locator('[data-pe-filter="shadow"]')).toHaveClass(/on/);
     // Comparer : l'aperçu reste affiché tant que le bouton est maintenu.
@@ -88,5 +88,59 @@ test.describe('Photos en PDF', () => {
     // La lecture automatique des photos utilise PaddleOCR (réglage par défaut inchangé : Tesseract).
     await expect.poll(() => paddleHits.length, { timeout: 60_000 }).toBeGreaterThan(0);
     expect(await page.evaluate(() => localStorage.getItem('pdfstudio.ocr.engine'))).not.toBe('paddle');
+  });
+
+  test('redressement, filtres Vif / Texte noir, test de lecture', async ({ page }) => {
+    await gotoApp(page);
+    // Page de texte inclinée de 4° : le redressement doit ramener l'angle détecté à ~0.
+    const res = await page.evaluate(async () => {
+      const { deskewAngle, rotateSmall } = await import('/src/docScan.js');
+      const { applyFilter } = await import('/src/photoPdf.js');
+      const c = document.createElement('canvas');
+      c.width = 600;
+      c.height = 800;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, 600, 800);
+      x.translate(300, 400);
+      x.rotate((4 * Math.PI) / 180);
+      x.fillStyle = '#111';
+      for (let y = -300; y < 300; y += 28) x.fillRect(-240, y, 480, 9);
+      const before = deskewAngle(c);
+      const after = deskewAngle(rotateSmall(c, -before));
+      const vivid = applyFilter(c, 'vivid');
+      const ink = applyFilter(c, 'ink');
+      return { before, after, vivid: [vivid.width, vivid.height], ink: [ink.width, ink.height] };
+    });
+    expect(Math.abs(res.before)).toBeGreaterThan(3);
+    expect(Math.abs(res.after)).toBeLessThan(1);
+    expect(res.vivid).toEqual([600, 800]);
+    expect(res.ink).toEqual([600, 800]);
+  });
+
+  test('caméra intégrée : photo, rafale, torche absente sans erreur, retour à l éditeur', async ({ page, context }) => {
+    await context.grantPermissions(['camera']);
+    await gotoApp(page);
+    await page.locator('#homePhotos').tap();
+    await page.locator('#photoCamera').tap();
+    await expect(page.locator('#pcVideo')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.querySelector('#pcVideo')?.videoWidth || 0), { timeout: 15_000 }).toBeGreaterThan(0);
+    await page.locator('#pcShoot').tap();
+    await expect(page.locator('#pcCount')).toHaveText('1', { timeout: 15_000 });
+    await page.locator('#pcBurst').tap();
+    await expect(page.locator('#pcCount')).toHaveText('2', { timeout: 15_000 });
+    await page.locator('#pcBurst').tap();
+    await page.locator('#pcDone').tap();
+    await expect(page.locator('#peStage')).toBeVisible();
+    // Les flux vidéo sont bien coupés.
+    const live = await page.evaluate(() => (window.__camLive = document.querySelectorAll('video').length));
+    expect(live).toBe(0);
+    // Onglet Aspect : chips Redresser / Tester la lecture et filtres ajoutés.
+    await page.locator('#peTabLook').tap();
+    await expect(page.locator('#peStraight')).toBeVisible();
+    await expect(page.locator('[data-pe-filter="vivid"]')).toBeVisible();
+    await expect(page.locator('[data-pe-filter="ink"]')).toBeVisible();
+    await page.locator('#peTest').tap();
+    await expect(page.locator('#peTestOut')).toContainText('%', { timeout: 60_000 });
   });
 });

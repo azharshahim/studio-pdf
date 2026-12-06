@@ -29,6 +29,9 @@ const CHROMIUM_ARGS = {
       // arrière-plan et la rasterisation GPU, gros consommateurs de mémoire.
       '--disable-back-forward-cache',
       '--disable-gpu',
+      // Caméra simulée pour tester le scanner intégré.
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
     ],
   },
 };

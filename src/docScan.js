@@ -399,3 +399,130 @@ export function quadIsUsable(quad, minSide = 0.06) {
   }
   return polygonArea(quad) > 0.02;
 }
+
+/* ───── Redressement de l'inclinaison du texte (idée reprise de ScanPro AI) ───── */
+
+/**
+ * Angle d'inclinaison (degrés, ±maxAngle) estimé par maximisation de la variance
+ * des projections horizontales du texte. Renvoie { angle, improvement } ; l'angle
+ * vaut 0 si le gain n'est pas net (évite de pivoter un document déjà droit).
+ * @param {Uint8ClampedArray|Float32Array} gray niveaux de gris (w×h)
+ */
+export function deskewFromGray(gray, w, h, { maxAngle = 10, step = 0.5 } = {}) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < gray.length; i++) hist[Math.min(255, gray[i] | 0)]++;
+  // Seuil d'Otsu : le texte est la classe sombre.
+  let total = w * h;
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let wB = 0;
+  let sumB = 0;
+  let best = 0;
+  let thr = 128;
+  for (let i = 0; i < 256; i++) {
+    wB += hist[i];
+    if (!wB) continue;
+    const wF = total - wB;
+    if (!wF) break;
+    sumB += i * hist[i];
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) {
+      best = between;
+      thr = i;
+    }
+  }
+  const bin = new Uint8Array(w * h);
+  let ink = 0;
+  for (let i = 0; i < gray.length; i++) {
+    if (gray[i] <= thr) {
+      bin[i] = 1;
+      ink++;
+    }
+  }
+  if (ink < w * h * 0.002 || ink > w * h * 0.6) return { angle: 0, improvement: 0 };
+  const cx = w / 2;
+  const cy = h / 2;
+  const scores = [];
+  let bestAngle = 0;
+  let bestScore = -1;
+  for (let a = -maxAngle; a <= maxAngle + 1e-9; a += step) {
+    const rad = (a * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const rows = new Float32Array(h);
+    for (let y = 0; y < h; y++) {
+      const dy = y - cy;
+      let s = 0;
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx;
+        const sx = Math.round(cx + dx * cos - dy * sin);
+        const sy = Math.round(cy + dx * sin + dy * cos);
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        s += bin[sy * w + sx];
+      }
+      rows[y] = s;
+    }
+    let mean = 0;
+    for (let y = 0; y < h; y++) mean += rows[y];
+    mean /= h;
+    let v = 0;
+    for (let y = 0; y < h; y++) v += (rows[y] - mean) * (rows[y] - mean);
+    scores.push({ a, v });
+    if (v > bestScore) {
+      bestScore = v;
+      bestAngle = a;
+    }
+  }
+  const zero = scores.reduce((acc, x) => (Math.abs(x.a) < Math.abs(acc.a) ? x : acc), scores[0]);
+  const improvement = zero.v > 0 ? (bestScore - zero.v) / zero.v : 0;
+  const angle = Math.abs(bestAngle) < 0.6 || improvement < 0.08 ? 0 : Math.round(bestAngle * 10) / 10;
+  return { angle, improvement };
+}
+
+/** Angle d'inclinaison d'un canevas (analyse sur ~480 px). */
+export function deskewAngle(canvas, opts) {
+  try {
+    const k = Math.min(1, 480 / Math.max(canvas.width, canvas.height));
+    const w = Math.max(2, Math.round(canvas.width * k));
+    const h = Math.max(2, Math.round(canvas.height * k));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(canvas, 0, 0, w, h);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    const g = new Float32Array(w * h);
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    return deskewFromGray(g, w, h, opts).angle;
+  } catch {
+    return 0;
+  }
+}
+
+/** Petite rotation (degrés), recadrée au plus grand rectangle inscrit. */
+export function rotateSmall(canvas, deg) {
+  if (!deg) return canvas;
+  const W = canvas.width;
+  const H = canvas.height;
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const s = Math.min(W / (W * Math.abs(cos) + H * Math.abs(sin)), H / (H * Math.abs(cos) + W * Math.abs(sin)));
+  const outW = Math.max(8, Math.round(W * s));
+  const outH = Math.max(8, Math.round(H * s));
+  const c = document.createElement('canvas');
+  c.width = outW;
+  c.height = outH;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(outW / 2, outH / 2);
+  ctx.rotate(rad);
+  ctx.drawImage(canvas, -W / 2, -H / 2);
+  return c;
+}

@@ -304,11 +304,49 @@ function magicCanvas(canvas) {
   return out;
 }
 
+/** « Vif » : couleurs plus saturées (idée de ScanPro AI). */
+export function vividCanvas(canvas) {
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0);
+  const img = ctx.getImageData(0, 0, out.width, out.height);
+  const d = img.data;
+  const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+  for (let i = 0; i < d.length; i += 4) {
+    const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    d[i] = clamp(l + (d[i] - l) * 1.35);
+    d[i + 1] = clamp(l + (d[i + 1] - l) * 1.35);
+    d[i + 2] = clamp(l + (d[i + 2] - l) * 1.35);
+  }
+  ctx.putImageData(img, 0, 0);
+  return out;
+}
+
+/** « Texte noir » : fond uniformisé (sans ombre), encre poussée vers le noir. */
+export function inkCanvas(canvas) {
+  const out = shadowCanvas(canvas);
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(0, 0, out.width, out.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    // En dessous de ~150 : noir franc ; au-dessus de ~225 : blanc ; progressif entre les deux.
+    const v = l < 150 ? l * 0.3 : l > 225 ? 255 : 45 + ((l - 150) / 75) * 210;
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  return out;
+}
+
 /** Applique un filtre : 'color' (rien), 'document' (contraste, gris) ou 'bw' (noir et blanc). */
 export function applyFilter(canvas, filter = 'color') {
   if (filter === 'color') return canvas;
   if (filter === 'shadow') return shadowCanvas(canvas);
   if (filter === 'magic') return magicCanvas(canvas);
+  if (filter === 'vivid') return vividCanvas(canvas);
+  if (filter === 'ink') return inkCanvas(canvas);
   const copy = document.createElement('canvas');
   copy.width = canvas.width;
   copy.height = canvas.height;

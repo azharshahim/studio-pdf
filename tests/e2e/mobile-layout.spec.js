@@ -69,4 +69,20 @@ test.describe('Téléphone : écran dégagé et menus', () => {
     await page.waitForTimeout(500);
     await expect(page.locator('#sheet')).toBeVisible();
   });
+
+  test('Combiner sur téléphone : on coche ses fichiers dans une liste, sans onglets', async ({ page }) => {
+    await openTwo(page);
+    await page.locator('#btnDocMenu').tap();
+    await page.locator('[data-doc-menu=combine]').tap();
+    await page.locator('#combineFromTabs').tap();
+    const rows = page.locator('.combine-tab-row');
+    await expect(rows.first()).toBeVisible();
+    await expect(page.locator('#combineTabsOk')).toBeDisabled();
+    await rows.first().locator('input').check();
+    await expect(page.locator('#combineTabsOk')).toContainText('1');
+    await page.locator('#combineTabsOk').tap();
+    await expect(page.locator('.combine-card')).toHaveCount(2, { timeout: 15_000 });
+    await page.locator('#combineGo').tap();
+    await expect.poll(() => page.evaluate(() => window.__pdfStudio.state.numPages), { timeout: 30_000 }).toBe(4);
+  });
 });

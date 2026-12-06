@@ -214,4 +214,21 @@ test.describe('Lecture seule et démarrage', () => {
     expect(txt2).not.toContain('COPIE');
     expect(txt2).toContain('Rapport mensuel');
   });
+
+  test('feuille OCR mobile : le moteur de lecture se choisit et se mémorise', async ({ page }) => {
+    await init(page);
+    await page.goto('/?open=home', { waitUntil: 'domcontentloaded' });
+    await page.locator('#fileInput').setInputFiles({ name: 'ocr.pdf', mimeType: 'application/pdf', buffer: await simplePdf() });
+    const dock = page.locator('#docDock');
+    await expect(dock.locator('[data-dock=edit]')).toBeVisible({ timeout: 60_000 });
+    await dock.locator('[data-dock=edit]').tap();
+    await page.locator('[data-tabbtn=scan]').tap();
+    await dock.locator('[data-dock=ocr]').tap();
+    const sheet = page.locator('#ocrEngineSegSheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-engine=tesseract]')).toHaveClass(/on/);
+    await sheet.locator('[data-engine=paddle]').tap();
+    await expect(sheet.locator('[data-engine=paddle]')).toHaveClass(/on/);
+    expect(await page.evaluate(() => localStorage.getItem('pdfstudio.ocr.engine'))).toBe('paddle');
+  });
 });

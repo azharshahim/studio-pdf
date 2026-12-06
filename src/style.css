@@ -6810,3 +6810,8 @@ body:not(.reading) .overlay {
 .menu-row.on { color: var(--accent, #4f46e5); font-weight: 700; }
 .menu-row-icon { display: grid; place-items: center; width: 26px; color: var(--muted); }
 .menu-row-title { flex: 1; }
+.ocr-engine-mini {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}

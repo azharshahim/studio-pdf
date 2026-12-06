@@ -40,6 +40,7 @@ import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromTokens, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
 import { groupOcrWords } from './ocrGrouping.js';
 import { createDocToolsUi } from './docToolsUi.js';
+import { createAssistantChat } from './assistantChat.js';
 import { createAiAssistantUi } from './aiAssistantUi.js';
 import { getAiSettings, isAiReady } from './aiAssistant.js';
 import { itemsToText } from './docTools.js';
@@ -1770,6 +1771,9 @@ function dockAction(id) {
     case 'clean':
       openTool(id);
       break;
+    case 'assistant':
+      openAssistant();
+      break;
     default:
   }
   updateDock();
@@ -2783,6 +2787,7 @@ function openDocMenu() {
   const groups = [
     [
       isReading() ? { id: 'edit', icon: 'edit', title: 'menu.edit' } : { id: 'read', icon: 'eye', title: 'menu.read' },
+      { id: 'assistant', icon: 'sparkle', title: 'as.menu' },
       { id: 'search', icon: 'search', title: 'menu.search' },
       { id: 'bookmarks', icon: 'note', title: 'dt.bm.title' },
       { id: 'compare', icon: 'searchDoc', title: 'dt.cmp.title' },
@@ -2848,6 +2853,7 @@ function openDocMenu() {
         else if (id === 'bookmarks') docToolsUi.openBookmarksTool();
         else if (id === 'compare') docToolsUi.openCompareTool();
         else if (id === 'search') openSearch();
+        else if (id === 'assistant') openAssistant();
       }, 260);
     });
   });
@@ -5313,6 +5319,8 @@ function initDiagnostics() {
   });
   paintEngines();
   initAiAssistant();
+  document.getElementById('aiFab')?.addEventListener('click', () => openAssistant());
+  document.getElementById('homeAssistant')?.addEventListener('click', () => openAssistant());
   els.diagToggle?.addEventListener('change', () => setDiagnostics(els.diagToggle.checked));
   setDiagnostics(saved);
   document.addEventListener('selectionchange', updateDiagnostics);
@@ -8298,6 +8306,59 @@ const aiUi = createAiAssistantUi({
   renderFormPanel: () => renderFormPanel(),
   onChange: refreshAiButton,
 });
+
+const assistantChat = createAssistantChat({
+  state,
+  t,
+  icon,
+  openSheet,
+  closeSheet,
+  toast,
+  U,
+  ensureAllLines,
+  getPageText: (n) => getPageText(n),
+  goToPage: (n) => goToPage(n),
+  openAiSettings: () => aiUi.openSettings(),
+  openOcr: () => openOcrTool(),
+  openForm: () => aiUi.open(),
+});
+
+/** Ouvre l'assistant : sur le document courant, ou — depuis l'accueil — après avoir choisi un fichier. */
+async function openAssistant(task = '') {
+  if (state.engine) {
+    assistantChat.open(task);
+    return;
+  }
+  const docs = (await Session.listDocuments().catch(() => [])).filter((d) => d.hasBytes).slice(0, 12);
+  const rows = docs
+    .map(
+      (d) => `<button class="menu-row" data-as-doc="${U.escapeHtml(d.key)}" type="button">
+        <span class="menu-row-icon">${icon('file', 20)}</span>
+        <span class="menu-row-title">${U.escapeHtml(U.baseName(d.name))}</span>
+      </button>`
+    )
+    .join('');
+  const body = openSheet({
+    title: t('as.pickTitle'),
+    html: `<div class="menu-group">${rows}<button class="menu-row" data-as-doc="" type="button"><span class="menu-row-icon">${icon('folder', 20)}</span><span class="menu-row-title">${t('as.pickOpen')}</span></button></div>`,
+    className: 'doc-menu',
+  });
+  body?.querySelectorAll('[data-as-doc]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const key = b.dataset.asDoc;
+      closeSheet();
+      if (!key) {
+        els.fileInput.click();
+        return;
+      }
+      const bytes = await Session.loadBytes(key).catch(() => null);
+      if (!bytes) return toast(t('files.needFile'), 'warn');
+      const name = docs.find((d) => d.key === key)?.name || 'document.pdf';
+      await openPdfBytes(new Uint8Array(bytes), name, '', { session: 'auto', readOnly: true });
+      assistantChat.open(task);
+    })
+  );
+}
 
 function initAiAssistant() {
   refreshAiButton();

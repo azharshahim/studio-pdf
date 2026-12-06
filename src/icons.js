@@ -30,6 +30,7 @@ const P = {
   image:
     '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m5 17 5-5 3.5 3.5 2.5-2 3 3"/>',
   arrowLeft: '<path d="M19 12H5m0 0 6-6m-6 6 6 6"/>',
+  arrowUp: '<path d="M12 19V5m0 0-6 6m6-6 6 6"/>',
   arrowRight: '<path d="M5 12h14m0 0-6-6m6 6-6 6"/>',
   sparkle:
     '<path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.2l-1.8-5.6L4.5 10.8 10.2 9z"/><path d="M18.5 16.5 19.2 19l2.3.8-2.3.7-.7 2.5-.7-2.5-2.3-.7 2.3-.8z"/>',

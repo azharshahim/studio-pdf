@@ -304,6 +304,15 @@
                     </div>
                   </div>
 
+                  <div class="field">
+                    <span data-i18n="ocr.engine">Moteur de lecture</span>
+                    <div class="photo-segs" id="ocrEngineSeg" role="group">
+                      <button class="seg on" type="button" data-engine="paddle" data-i18n="ocr.enginePaddle">PaddleOCR (recommandé)</button>
+                      <button class="seg" type="button" data-engine="tesseract" data-i18n="ocr.engineTess">Tesseract</button>
+                    </div>
+                    <p class="muted small" data-i18n="ocr.engineHint">PaddleOCR lit mieux les photos (français, anglais, espagnol, allemand). L'arabe utilise Tesseract.</p>
+                  </div>
+
                   <label class="check compact">
                     <input type="checkbox" id="ocrContrast" checked />
                     <span data-i18n="ocr.contrast">Améliorer le contraste (niveaux de gris)</span>

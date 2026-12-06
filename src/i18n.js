@@ -843,6 +843,10 @@ const DICT = {
     "pe.fMagic": "Magique",
     "pe.fShadow": "Sans ombre",
     "pe.compare": "Comparer (maintenir)",
+    "ocr.engine": "Moteur de lecture",
+    "ocr.enginePaddle": "PaddleOCR (recommandé)",
+    "ocr.engineTess": "Tesseract",
+    "ocr.engineHint": "PaddleOCR lit mieux les photos (français, anglais, espagnol, allemand). L’arabe utilise Tesseract.",
   },
   en: {
     'app.tagline': 'OCR & EDITING',
@@ -1675,6 +1679,10 @@ const DICT = {
     "pe.fMagic": "Magic",
     "pe.fShadow": "No shadow",
     "pe.compare": "Compare (hold)",
+    "ocr.engine": "Reading engine",
+    "ocr.enginePaddle": "PaddleOCR (recommended)",
+    "ocr.engineTess": "Tesseract",
+    "ocr.engineHint": "PaddleOCR reads photos better (French, English, Spanish, German). Arabic uses Tesseract.",
   },
   ar: {
     'app.tagline': 'قارئ OCR وتحرير',

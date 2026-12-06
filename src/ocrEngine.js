@@ -8,6 +8,25 @@ let worker = null;
 let workerLangs = null;
 let initPromise = null;
 let activeLogger = null;
+let paddleBroken = false;
+
+/** Moteur OCR choisi : 'paddle' (PaddleOCR, par défaut) ou 'tesseract'. */
+export function getOcrEngine() {
+  try {
+    return localStorage.getItem('pdfstudio.ocr.engine') === 'tesseract' ? 'tesseract' : 'paddle';
+  } catch {
+    return 'paddle';
+  }
+}
+
+export function setOcrEngine(value) {
+  try {
+    localStorage.setItem('pdfstudio.ocr.engine', value === 'tesseract' ? 'tesseract' : 'paddle');
+  } catch {
+    /* stockage indisponible */
+  }
+  paddleBroken = false;
+}
 let lastUsed = 0;
 
 /**
@@ -103,6 +122,16 @@ function parseBlocks(data) {
  * @param {(m: {status: string, progress: number}) => void} onProgress
  */
 export async function recognizeCanvas(canvas, langsKey, onProgress) {
+  if (getOcrEngine() === 'paddle' && !paddleBroken) {
+    try {
+      const paddle = await import('./paddleOcr.js');
+      if (paddle.paddleSupports(langsKey)) return await paddle.recognizePaddle(canvas, langsKey, onProgress);
+    } catch (err) {
+      // Modèles introuvables, mémoire insuffisante… : on bascule sur Tesseract pour la session.
+      paddleBroken = true;
+      console.warn('[paddle] indisponible, repli sur Tesseract', err);
+    }
+  }
   activeLogger = onProgress || null;
   const w = await ensureWorker(langsKey);
   activeLogger = onProgress || null;

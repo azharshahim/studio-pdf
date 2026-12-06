@@ -128,31 +128,26 @@ export function createPhotoEditor(ctx) {
     const n = job.pages.length;
     const token = ++job.token;
     const body = openSheet({
-      title: t('photos.title'),
+      title: t('pe.pageOf', { n: String(job.index + 1), total: String(n) }),
       size: 'full',
+      className: 'pe-body',
       html: `<div class="pe">
-        <div class="pe-top">
-          <span class="pe-count">${t('pe.pageOf', { n: String(job.index + 1), total: String(n) })}</span>
-          <span class="pe-top-actions">
-            <button class="icon-btn" id="peRotate" type="button" aria-label="${t('photos.rotate')}">${icon('rotate', 18)}</button>
-            <button class="icon-btn" id="peDelete" type="button" aria-label="${t('photos.remove')}">${icon('trash', 18)}</button>
-          </span>
-        </div>
         <div class="pe-stage" id="peStage"><canvas id="peCanvas"></canvas><div class="pe-over" id="peOver" hidden>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="pePoly" points="" /></svg>
           ${[0, 1, 2, 3].map((i) => `<button type="button" class="pe-h" data-pe-handle="${i}" aria-label="${t('pe.corner')} ${i + 1}"></button>`).join('')}
-        </div><div class="pe-loupe" id="peLoupe" hidden><canvas width="240" height="240"></canvas><i></i></div></div>
-        <div class="photo-segs pe-tabs">
-          <button class="seg ${job.mode === 'frame' ? 'on' : ''}" id="peTabFrame" type="button">${t('pe.frame')}</button>
-          <button class="seg ${job.mode === 'look' ? 'on' : ''}" id="peTabLook" type="button">${t('pe.look')}</button>
+        </div><div class="pe-loupe" id="peLoupe" hidden><canvas width="240" height="240"></canvas><i></i></div>
+          <button class="pe-arrow pe-arrow-l" id="pePrev" type="button" aria-label="${t('pe.prev')}" ${job.index === 0 ? 'hidden' : ''}>${icon('chevronLeft', 22)}</button>
+          <button class="pe-arrow pe-arrow-r" id="peNext" type="button" aria-label="${t('pe.next')}" ${job.index === n - 1 ? 'hidden' : ''}>${icon('chevronRight', 22)}</button>
         </div>
         <div class="pe-tools" id="peTools"></div>
-        <div class="pe-nav">
-          <button class="icon-btn" id="pePrev" type="button" aria-label="${t('pe.prev')}" ${job.index === 0 ? 'disabled' : ''}>${icon('chevronLeft', 20)}</button>
-          <button class="btn soft" id="peAdd" type="button">${icon('plus', 16)}<span>${t('pe.add')}</span></button>
-          <button class="icon-btn" id="peNext" type="button" aria-label="${t('pe.next')}" ${job.index === n - 1 ? 'disabled' : ''}>${icon('chevronRight', 20)}</button>
+        <div class="pe-bar">
+          <button class="pe-act ${job.mode === 'frame' ? 'on' : ''}" id="peTabFrame" type="button">${icon('crop', 22)}<span>${t('pe.frame')}</span></button>
+          <button class="pe-act ${job.mode === 'look' ? 'on' : ''}" id="peTabLook" type="button">${icon('image', 22)}<span>${t('pe.look')}</span></button>
+          <button class="pe-act" id="peRotate" type="button">${icon('rotate', 22)}<span>${t('photos.rotate')}</span></button>
+          <button class="pe-act" id="peAdd" type="button">${icon('plus', 22)}<span>${t('pe.add')}</span></button>
+          <button class="pe-act" id="peDelete" type="button">${icon('trash', 22)}<span>${t('photos.remove')}</span></button>
+          <button class="pe-done" id="peFinish" type="button" aria-label="${t('pe.finish', { n: String(n) })}">${icon('check', 24)}</button>
         </div>
-        <button class="btn primary photo-create" id="peFinish" type="button">${icon('check', 17)}<span>${t('pe.finish', { n: String(n) })}</span></button>
       </div>`,
     });
     if (!body) return;
@@ -174,11 +169,10 @@ export function createPhotoEditor(ctx) {
 
     const paintTools = () => {
       if (job.mode === 'frame') {
-        tools.innerHTML = `<div class="photo-segs">
-            <button class="seg" id="peAuto" type="button">${t('photos.cropAutoBtn')}</button>
-            <button class="seg" id="peFull" type="button">${t('pe.full')}</button>
-          </div>
-          <p class="muted small">${page.detected ? t('pe.detected') : t('pe.notDetected')}</p>`;
+        tools.innerHTML = `<div class="pe-chips">
+            <button class="pe-chip" id="peAuto" type="button">${t('photos.cropAutoBtn')}</button>
+            <button class="pe-chip" id="peFull" type="button">${t('pe.full')}</button>
+          </div>`;
         tools.querySelector('#peAuto').addEventListener('click', async () => {
           const view = rotateCanvas(await getView(page), page.rot);
           const found = detectQuad(view);
@@ -193,8 +187,17 @@ export function createPhotoEditor(ctx) {
           showEditor();
         });
       } else {
-        tools.innerHTML = `<div class="photo-segs">${FILTERS.map(([v, k]) => `<button class="seg ${page.filter === v ? 'on' : ''}" data-pe-filter="${v}" type="button">${t(k)}</button>`).join('')}</div>
-          <label class="photo-check"><input type="checkbox" id="peAll" ${job.applyAll ? 'checked' : ''} /><span>${t('pe.all')}</span></label>`;
+        tools.innerHTML = `<div class="pe-filters">${FILTERS.map(([v, k]) => `<button class="pe-filter ${page.filter === v ? 'on' : ''}" data-pe-filter="${v}" type="button"><img alt="" /><span>${t(k)}</span></button>`).join('')}
+          <label class="pe-all"><input type="checkbox" id="peAll" ${job.applyAll ? 'checked' : ''} /><span>${t('pe.all')}</span></label></div>`;
+        // Vignettes en direct : l'aperçu de chaque filtre sur la page courante.
+        (async () => {
+          const view = rotateCanvas(await getView(page), page.rot);
+          const small = warpCanvas(view, page.quad, 150);
+          tools.querySelectorAll('.pe-filter').forEach((b) => {
+            const img = b.querySelector('img');
+            if (img) img.src = applyFilter(small, b.dataset.peFilter).toDataURL('image/jpeg', 0.6);
+          });
+        })().catch(() => {});
         tools.querySelectorAll('[data-pe-filter]').forEach((b) =>
           b.addEventListener('click', () => {
             const value = b.dataset.peFilter;
@@ -211,8 +214,8 @@ export function createPhotoEditor(ctx) {
     };
 
     const fit = (srcCanvas) => {
-      const maxW = stage.clientWidth || 340;
-      const maxH = Math.max(180, Math.round(window.innerHeight * 0.46));
+      const maxW = (stage.clientWidth || 340) - 8;
+      const maxH = Math.max(180, (stage.clientHeight || Math.round(window.innerHeight * 0.55)) - 8);
       const k = Math.min(maxW / srcCanvas.width, maxH / srcCanvas.height);
       const w = Math.max(40, Math.round(srcCanvas.width * k));
       const h = Math.max(40, Math.round(srcCanvas.height * k));

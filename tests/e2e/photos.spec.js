@@ -46,7 +46,7 @@ test.describe('Photos en PDF', () => {
       { name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(b, 'base64') },
     ]);
     // On arrive directement dans l'éditeur, sur la première photo ajoutée.
-    await expect(page.locator('.pe-count')).toContainText('1 / 2');
+    await expect(page.locator('#sheetTitle')).toContainText('1 / 2');
     await expect(page.locator('[data-pe-handle]')).toHaveCount(4);
 
     // Loupe pendant le glissement d'un coin.
@@ -61,8 +61,9 @@ test.describe('Photos en PDF', () => {
 
     await page.locator('#peTabLook').tap();
     await page.locator('[data-pe-filter="bw"]').tap();
+    await expect(page.locator('[data-pe-filter="bw"]')).toHaveClass(/on/);
     await page.locator('#peNext').tap();
-    await expect(page.locator('.pe-count')).toContainText('2 / 2');
+    await expect(page.locator('#sheetTitle')).toContainText('2 / 2');
     await page.locator('#peRotate').tap();
 
     await page.locator('#peFinish').tap();

@@ -5062,25 +5062,36 @@ function renderCombine() {
 /** Choix parmi les documents déjà ouverts dans des onglets. */
 async function openCombineFromTabs() {
   const used = new Set(combineJob.items.map((x) => x.tabKey).filter(Boolean));
-  const others = openTabs.filter((tab) => !used.has(tab.key));
-  const html = others.length
-    ? `<div class="combine-tabs">${others
-        .map(
-          (tab) => `<label class="combine-tab-row"><input type="checkbox" value="${U.escapeHtml(tab.key)}" /><span>${U.escapeHtml(tab.name)}</span></label>`,
-        )
+  const docs = (await Session.listDocuments().catch(() => [])).filter((d) => d.hasBytes && !used.has(d.key));
+  const openKeys = new Set(openTabs.map((x) => x.key));
+  const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
+  const html = docs.length
+    ? `<div class="combine-tabs">${docs
+        .map((d) => {
+          const meta = [d.numPages ? t('combine.pages', { n: d.numPages }) : '', U.formatBytes(d.size), fmtDate(d.updatedAt)].filter(Boolean).join(' · ');
+          return `<label class="combine-tab-row"><input type="checkbox" value="${U.escapeHtml(d.key)}" />
+            <span class="combine-tab-info"><strong>${U.escapeHtml(U.baseName(d.name))}</strong><em>${U.escapeHtml(meta)}${openKeys.has(d.key) ? ` · ${t('combine.isOpen')}` : ''}</em></span></label>`;
+        })
         .join('')}</div>
-      <button class="btn primary block" id="combineTabsOk" type="button">${t('combine.tabsAdd')}</button>`
+      <button class="btn primary block" id="combineTabsOk" type="button" disabled>${t('combine.tabsAdd')}</button>`
     : `<p class="muted">${t('combine.tabsNone')}</p>`;
-  const body = openSheet({ title: t('combine.tabsTitle'), html, size: 'auto', className: 'combine-tabs-sheet' });
-  body?.querySelector('#combineTabsOk')?.addEventListener('click', async () => {
+  const body = openSheet({ title: t('combine.tabsTitle'), html, size: 'tall', className: 'combine-tabs-sheet' });
+  const ok = body?.querySelector('#combineTabsOk');
+  const refresh = () => {
+    const n = body.querySelectorAll('input:checked').length;
+    ok.disabled = n === 0;
+    ok.textContent = n ? t('combine.tabsAddN', { n }) : t('combine.tabsAdd');
+  };
+  body?.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', refresh));
+  ok?.addEventListener('click', async () => {
     const keys = [...body.querySelectorAll('input:checked')].map((c) => c.value);
     closeSheet();
     const preset = [];
     for (const key of keys) {
       const bytes = key === state.hash ? state.bytes : await Session.loadBytes(key).catch(() => null);
       if (!bytes) continue;
-      const tab = openTabs.find((x) => x.key === key);
-      preset.push({ name: tab?.name || 'document.pdf', bytes: new Uint8Array(bytes), tabKey: key });
+      const d = docs.find((x) => x.key === key);
+      preset.push({ name: d?.name || 'document.pdf', bytes: new Uint8Array(bytes), tabKey: key });
     }
     openCombineTool(false, preset);
   });

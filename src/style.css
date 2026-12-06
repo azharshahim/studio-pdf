@@ -6299,3 +6299,129 @@ body:not(.reading) .overlay {
   color: #fff;
   line-height: 1;
 }
+
+/* Photos → PDF : éditeur plein écran (cadre à 4 coins, filtres) */
+.pe {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pe-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pe-count {
+  font-size: 13px;
+  font-weight: 600;
+}
+.pe-top-actions {
+  display: flex;
+  gap: 4px;
+}
+.pe-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 180px;
+  background: var(--bg-2, #0001);
+  border-radius: 12px;
+  padding: 10px 0;
+}
+.pe-stage canvas {
+  display: block;
+  max-width: 100%;
+}
+.pe-over {
+  position: absolute;
+  touch-action: none;
+}
+.pe-over svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pe-over polygon {
+  fill: rgba(37, 99, 235, 0.12);
+  stroke: #2563eb;
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+.pe-h {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+}
+.pe-h::after {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #2563eb;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.pe-h.drag::after {
+  transform: scale(1.35);
+}
+.pe-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pe-hint {
+  margin: 0 0 8px;
+}
+.pe-thumbs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.pe-thumbs img {
+  height: 84px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.pe-loupe {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 3;
+}
+.pe-loupe canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pe-loupe i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #2563eb;
+  border-radius: 50%;
+}
+.pe-loupe[hidden] {
+  display: none;
+}

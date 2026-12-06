@@ -411,7 +411,7 @@ export function createPhotoEditor(ctx) {
       }
       reset();
       // Ouvert en modification : l'OCR des pages démarre tout de suite, le texte devient modifiable.
-      await openPdfBytes(new Uint8Array(bytes), name, '', { readOnly: false });
+      await openPdfBytes(new Uint8Array(bytes), name, '', { readOnly: false, ocrEngine: 'paddle' });
       routeTo('doc');
       toast(t('photos.done', { n: String(count) }), 'success', { duration: 5000 });
     });

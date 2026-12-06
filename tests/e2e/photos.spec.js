@@ -77,11 +77,16 @@ test.describe('Photos en PDF', () => {
 
     await page.locator('#peFinish').tap();
     await page.locator('#photoName').fill('Courrier mairie');
+    const paddleHits = [];
+    page.on('request', (r) => { if (/paddle\/(det|rec)\.onnx/.test(r.url())) paddleHits.push(r.url()); });
     await page.locator('#photoCreate').tap();
 
     await expect.poll(() => page.evaluate(() => window.__pdfStudio.state.numPages), { timeout: 30_000 }).toBe(2);
     expect(await page.evaluate(() => window.__pdfStudio.state.fileName)).toBe('Courrier mairie.pdf');
     // Ouvert en modification (pas en lecture seule).
     await expect.poll(() => page.evaluate(() => document.body.classList.contains('reading'))).toBe(false);
+    // La lecture automatique des photos utilise PaddleOCR (réglage par défaut inchangé : Tesseract).
+    await expect.poll(() => paddleHits.length, { timeout: 60_000 }).toBeGreaterThan(0);
+    expect(await page.evaluate(() => localStorage.getItem('pdfstudio.ocr.engine'))).not.toBe('paddle');
   });
 });

@@ -1,7 +1,7 @@
 import './polyfills.js';
 import './style.css';
 import { PdfEngine, pdfRectToViewportRect, fontTraits } from './pdfEngine.js';
-import { recognizeCanvas, recognizeLine, terminateOcr, getOcrEngine, setOcrEngine } from './ocrEngine.js';
+import { recognizeCanvas, recognizeLine, terminateOcr, getOcrEngine, setOcrEngine, withOcrEngine } from './ocrEngine.js';
 import { enhanceContrast, deskewCanvas } from './imagePrep.js';
 import {
   CLEAN_PRESETS,
@@ -2021,7 +2021,7 @@ function isReading() {
 
 /** Lecture seule : on lit le document ; « Modifier » ouvre les outils d'édition. */
 /** Rend tout le fichier modifiable : OCR automatique des pages sans texte (scans). */
-async function autoOcrForEdit() {
+async function autoOcrForEdit(engineName) {
   if (!state.engine || state.ocr.running || isReading()) return;
   const token = state.docToken;
   await ensureAllLines();
@@ -2035,7 +2035,8 @@ async function autoOcrForEdit() {
   }
   if (!todo.length) return;
   toast(t('edit.autoOcr', { n: todo.length }), 'info', { duration: 3500 });
-  await runOcr(todo);
+  if (engineName) await withOcrEngine(engineName, () => runOcr(todo));
+  else await runOcr(todo);
 }
 
 function setReadMode(on) {
@@ -6168,7 +6169,7 @@ async function openPdfBytes(bytes, name, password = '', options = {}) {
     } catch {
       /* détection facultative */
     }
-    if (!isReading()) autoOcrForEdit().catch(() => {});
+    if (!isReading()) autoOcrForEdit(options.ocrEngine).catch(() => {});
     toast(t('msg.opened', { name: state.fileName, n: state.numPages }), 'success', {
       duration: 2600,
     });

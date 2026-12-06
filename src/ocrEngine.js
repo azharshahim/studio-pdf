@@ -10,12 +10,12 @@ let initPromise = null;
 let activeLogger = null;
 let paddleBroken = false;
 
-/** Moteur OCR choisi : 'paddle' (PaddleOCR, par défaut) ou 'tesseract'. */
+/** Moteur OCR choisi : 'tesseract' (par défaut, plus rapide) ou 'paddle' (PaddleOCR, plus précis sur photos). */
 export function getOcrEngine() {
   try {
-    return localStorage.getItem('pdfstudio.ocr.engine') === 'tesseract' ? 'tesseract' : 'paddle';
+    return localStorage.getItem('pdfstudio.ocr.engine') === 'paddle' ? 'paddle' : 'tesseract';
   } catch {
-    return 'paddle';
+    return 'tesseract';
   }
 }
 

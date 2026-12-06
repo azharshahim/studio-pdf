@@ -6746,3 +6746,9 @@ body:not(.reading) .overlay {
 .pc-stage.has-quad .pc-frame {
   opacity: 0;
 }
+
+.ocr-engine-mini {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}

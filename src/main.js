@@ -5252,14 +5252,13 @@ function initDiagnostics() {
   initScanQuality();
   // Choix du moteur de lecture (PaddleOCR par défaut, Tesseract en secours).
   const engineSeg = document.getElementById('ocrEngineSeg');
-  const paintEngine = () => engineSeg?.querySelectorAll('[data-engine]').forEach((b) => b.classList.toggle('on', b.dataset.engine === getOcrEngine()));
   engineSeg?.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-engine]');
     if (!b) return;
     setOcrEngine(b.dataset.engine);
-    paintEngine();
+    paintEngines();
   });
-  paintEngine();
+  paintEngines();
   initAiAssistant();
   els.diagToggle?.addEventListener('change', () => setDiagnostics(els.diagToggle.checked));
   setDiagnostics(saved);
@@ -8087,6 +8086,11 @@ async function runPageAction(act, n) {
 
 /* ─────────────────────────── OCR en un geste ─────────────────────────── */
 
+/** Met à jour tous les sélecteurs de moteur (panneau OCR et feuille mobile). */
+function paintEngines() {
+  document.querySelectorAll('[data-engine]').forEach((b) => b.classList.toggle('on', b.dataset.engine === getOcrEngine()));
+}
+
 function openOcrTool() {
   routeTo('doc');
   if (!state.engine) return;
@@ -8101,9 +8105,24 @@ function openOcrTool() {
       <div class="ocr-langs-mini">
         <span class="muted small">${t('ocr.langs')}</span>
         <span class="badge" id="ocrDetected">${t('ocr.auto')}</span>
+      </div>
+      <div class="field ocr-engine-mini">
+        <span class="muted small">${t('ocr.engine')}</span>
+        <div class="photo-segs" id="ocrEngineSegSheet" role="group">
+          <button class="seg" type="button" data-engine="tesseract">${t('ocr.engineTess')}</button>
+          <button class="seg" type="button" data-engine="paddle">${t('ocr.enginePaddle')}</button>
+        </div>
+        <p class="muted xsmall">${t('ocr.engineHint')}</p>
       </div>`,
   });
   if (!body) return;
+  body.querySelector('#ocrEngineSegSheet')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-engine]');
+    if (!b) return;
+    setOcrEngine(b.dataset.engine);
+    paintEngines();
+  });
+  paintEngines();
   body.querySelector('#ocrCleanSheet')?.addEventListener('click', () => {
     closeSheet();
     openCleanSheet();

@@ -7,7 +7,9 @@ import { applyFilter, buildPdfFromJpegs, canvasToJpeg, fileToCanvas, rotateCanva
 import { detectQuad, fullQuad, isFullQuad, orderQuad, quadIsUsable, warpCanvas } from './docScan.js';
 
 const FILTERS = [
+  ['magic', 'pe.fMagic'],
   ['color', 'photos.filterColor'],
+  ['shadow', 'pe.fShadow'],
   ['document', 'photos.filterDoc'],
   ['bw', 'photos.filterBw'],
 ];
@@ -63,7 +65,7 @@ export function createPhotoEditor(ctx) {
         const viewJpeg = await canvasToJpeg(view, 0.85);
         const quad = detectQuad(view);
         const id = U.uid('ph');
-        job.pages.push({ id, jpeg, viewJpeg, rot: 0, quad: quad || fullQuad(), detected: !!quad, filter: 'document' });
+        job.pages.push({ id, jpeg, viewJpeg, rot: 0, quad: quad || fullQuad(), detected: !!quad, filter: 'magic' });
         viewCache.set(id, view);
         full.width = full.height = 1; // libère la mémoire du grand canevas
       } catch {
@@ -136,6 +138,7 @@ export function createPhotoEditor(ctx) {
           <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="pePoly" points="" /></svg>
           ${[0, 1, 2, 3].map((i) => `<button type="button" class="pe-h" data-pe-handle="${i}" aria-label="${t('pe.corner')} ${i + 1}"></button>`).join('')}
         </div><div class="pe-loupe" id="peLoupe" hidden><canvas width="240" height="240"></canvas><i></i></div>
+          <button class="pe-compare" id="peCompare" type="button" ${job.mode === 'look' ? '' : 'hidden'}>${icon('eye', 16)}<span>${t('pe.compare')}</span></button>
           <button class="pe-arrow pe-arrow-l" id="pePrev" type="button" aria-label="${t('pe.prev')}" ${job.index === 0 ? 'hidden' : ''}>${icon('chevronLeft', 22)}</button>
           <button class="pe-arrow pe-arrow-r" id="peNext" type="button" aria-label="${t('pe.next')}" ${job.index === n - 1 ? 'hidden' : ''}>${icon('chevronRight', 22)}</button>
         </div>
@@ -231,12 +234,30 @@ export function createPhotoEditor(ctx) {
     renderPreview(page, job.mode)
       .then((c) => {
         if (token !== job.token) return;
+        filtered = c;
         fit(c);
         over.hidden = job.mode !== 'frame';
         if (job.mode === 'frame') paintFrame();
       })
       .catch(() => toast(t('photos.badImage'), 'warn'));
     paintTools();
+
+    // « Comparer » : tant que le doigt reste appuyé, on voit la page sans filtre.
+    const cmp = q('#peCompare');
+    let filtered = null;
+    const showCompare = async (on) => {
+      const view = rotateCanvas(await getView(page), page.rot);
+      const src = on ? warpCanvas(view, page.quad, 900) : filtered;
+      if (src) fit(src);
+    };
+    cmp.addEventListener('pointerdown', async (ev) => {
+      ev.preventDefault();
+      cmp.setPointerCapture(ev.pointerId);
+      await showCompare(true);
+    });
+    const cmpEnd = () => showCompare(false);
+    cmp.addEventListener('pointerup', cmpEnd);
+    cmp.addEventListener('pointercancel', cmpEnd);
 
     // Loupe : cercle agrandi au-dessus du doigt pendant le glissement d'un coin.
     const loupe = q('#peLoupe');

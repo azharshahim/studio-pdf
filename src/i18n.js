@@ -840,6 +840,9 @@ const DICT = {
     "pe.finish": "Terminer ({n})",
     "pe.finishTitle": "Créer le PDF",
     "pe.back": "Retour aux pages",
+    "pe.fMagic": "Magique",
+    "pe.fShadow": "Sans ombre",
+    "pe.compare": "Comparer (maintenir)",
   },
   en: {
     'app.tagline': 'OCR & EDITING',
@@ -1669,6 +1672,9 @@ const DICT = {
     "pe.finish": "Done ({n})",
     "pe.finishTitle": "Create the PDF",
     "pe.back": "Back to pages",
+    "pe.fMagic": "Magic",
+    "pe.fShadow": "No shadow",
+    "pe.compare": "Compare (hold)",
   },
   ar: {
     'app.tagline': 'قارئ OCR وتحرير',

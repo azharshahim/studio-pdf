@@ -24,7 +24,7 @@ import * as Session from './session.js';
 import { buildBackup, parseBackup, planRestore } from './backup.js';
 import { inkStats, looksBold, otsuThreshold, maskBox, maskIoU, pickFontByWidth } from './scanStyle.js';
 import { CACHET_SHAPES, fileToCachet, renderCachet } from './cachet.js';
-import { applyFilter, buildPdfFromJpegs, canvasToJpeg, cropCanvas, detectContentBox, fileToCanvas, rotateCanvas } from './photoPdf.js';
+import { createPhotoEditor } from './photoEditor.js';
 import { CATALOG, BASE_FONTS, GROUP_LABELS, ensureCatalogFont, localFontsSupported, localFontsEnabled, loadLocalFonts, restoreLocalFonts } from './fonts.js';
 import { isQuotaError } from './session.js';
 import { describeBrowser, formatDiagnostic } from './diagnostic.js';
@@ -8722,256 +8722,21 @@ async function cleanupOrphans() {
 
 /* ─────────────────────── Photos → PDF (galerie / appareil photo) ─────────────────────── */
 
-const photoJob = { pages: [], size: 'a4', filter: 'document', name: '', autoCrop: true };
-
-/**
- * Cadre de rognage d'une page : réglé à la main, sinon détecté (barres noires,
- * bords unis) si le rognage automatique est actif, sinon aucun.
- * `crop` : null = automatique, false = jamais, objet = réglage manuel.
- */
-function photoCropBox(page) {
-  if (page.crop === false) return null;
-  if (page.crop) return page.crop;
-  if (!photoJob.autoCrop) return null;
-  page.autoBox = page.autoBox || {};
-  if (!(page.rot in page.autoBox)) page.autoBox[page.rot] = detectContentBox(rotateCanvas(page.small, page.rot));
-  return page.autoBox[page.rot];
-}
-
-function photoThumb(page) {
-  // Miniature : rotation + filtre appliqués sur une petite image.
-  const rotated = cropCanvas(rotateCanvas(page.small, page.rot), photoCropBox(page));
-  return applyFilter(rotated, photoJob.filter).toDataURL('image/jpeg', 0.7);
-}
-
-async function addPhotoFiles(files) {
-  let bad = 0;
-  for (const file of files) {
-    try {
-      const full = await fileToCanvas(file, 2200);
-      const jpeg = await canvasToJpeg(full, 0.9);
-      const k = Math.min(1, 260 / Math.max(full.width, full.height));
-      const small = document.createElement('canvas');
-      small.width = Math.max(1, Math.round(full.width * k));
-      small.height = Math.max(1, Math.round(full.height * k));
-      small.getContext('2d').drawImage(full, 0, 0, small.width, small.height);
-      full.width = full.height = 1; // libère la mémoire du grand canevas
-      photoJob.pages.push({ id: U.uid('ph'), jpeg, small, rot: 0, thumb: '', crop: null });
-    } catch {
-      bad++;
-    }
-  }
-  if (bad) toast(t('photos.badImage'), 'warn');
-}
-
-async function buildPhotoPdf() {
-  const pages = [];
-  for (const p of photoJob.pages) {
-    const canvas = await fileToCanvas(new Blob([p.jpeg], { type: 'image/jpeg' }), 2200);
-    const rotated = cropCanvas(rotateCanvas(canvas, p.rot), photoCropBox(p));
-    const filtered = applyFilter(rotated, photoJob.filter);
-    pages.push({ jpeg: await canvasToJpeg(filtered, 0.85), width: filtered.width, height: filtered.height });
-    canvas.width = canvas.height = 1;
-  }
-  return buildPdfFromJpegs(pages, { size: photoJob.size });
-}
-
-/** Rognage manuel d'une photo : quatre curseurs (gauche, haut, droite, bas) avec aperçu. */
-function openPhotoCropSheet(page) {
-  const base = rotateCanvas(page.small, page.rot);
-  const cur = photoCropBox(page) || { l: 0, t: 0, r: 1, b: 1 };
-  const pct = (v) => Math.round(v * 100);
-  const sides = [
-    ['l', 'photos.cropLeft', pct(cur.l)],
-    ['t', 'photos.cropTop', pct(cur.t)],
-    ['r', 'photos.cropRight', pct(1 - cur.r)],
-    ['b', 'photos.cropBottom', pct(1 - cur.b)],
-  ];
-  const html = `
-    <div class="crop-stage"><img class="crop-img" src="${base.toDataURL('image/jpeg', 0.8)}" alt="" /><div class="crop-frame" id="cropFrame"></div></div>
-    ${sides
-      .map(
-        ([k, label, v]) => `<label class="crop-row"><span>${t(label)}</span>
-        <input type="range" min="0" max="45" step="1" value="${v}" data-crop="${k}" /><output>${v} %</output></label>`
-      )
-      .join('')}
-    <div class="photo-segs crop-actions">
-      <button class="seg" id="cropAuto" type="button">${t('photos.cropAutoBtn')}</button>
-      <button class="seg" id="cropNone" type="button">${t('photos.cropNone')}</button>
-    </div>
-    <button class="btn primary photo-create" id="cropApply" type="button">${icon('check', 17)}<span>${t('photos.cropApply')}</span></button>`;
-  const body = openSheet({ title: t('photos.crop'), html, size: 'tall' });
-  if (!body) return;
-  const frame = body.querySelector('#cropFrame');
-  const inputs = [...body.querySelectorAll('[data-crop]')];
-  const values = () => Object.fromEntries(inputs.map((i) => [i.dataset.crop, Number(i.value) / 100]));
-  const paint = () => {
-    const v = values();
-    frame.style.inset = `${v.t * 100}% ${v.r * 100}% ${v.b * 100}% ${v.l * 100}%`;
-    inputs.forEach((i) => (i.nextElementSibling.textContent = `${i.value} %`));
-  };
-  inputs.forEach((i) => i.addEventListener('input', paint));
-  paint();
-  const back = () => openPhotosTool(false);
-  body.querySelector('#cropAuto').addEventListener('click', () => {
-    page.crop = null;
-    page.thumb = '';
-    back();
-  });
-  body.querySelector('#cropNone').addEventListener('click', () => {
-    page.crop = false;
-    page.thumb = '';
-    back();
-  });
-  body.querySelector('#cropApply').addEventListener('click', () => {
-    const v = values();
-    const box = { l: v.l, t: v.t, r: 1 - v.r, b: 1 - v.b };
-    // Cadre trop petit ou inversé : on garde l'image entière.
-    page.crop = box.r - box.l >= 0.1 && box.b - box.t >= 0.1 ? box : false;
-    page.thumb = '';
-    back();
-  });
-}
+const photoEditor = createPhotoEditor({
+  t,
+  icon,
+  openSheet,
+  closeSheet,
+  toast,
+  pushLoading,
+  popLoading,
+  U,
+  routeTo,
+  openPdfBytes: (...args) => openPdfBytes(...args),
+});
 
 function openPhotosTool(reset = true) {
-  if (reset) {
-    photoJob.pages = [];
-    photoJob.size = 'a4';
-    photoJob.filter = 'document';
-    photoJob.name = '';
-    photoJob.autoCrop = true;
-  }
-  const sizes = [['a4', 'photos.sizeA4'], ['letter', 'photos.sizeLetter'], ['fit', 'photos.sizeFit']];
-  const filters = [['color', 'photos.filterColor'], ['document', 'photos.filterDoc'], ['bw', 'photos.filterBw']];
-  const n = photoJob.pages.length;
-  const html = `
-    <div class="photo-add">
-      <button class="btn primary" id="photoCamera" type="button">${icon('camera', 17)}<span>${t('photos.camera')}</span></button>
-      <button class="btn soft" id="photoGallery" type="button">${icon('image', 17)}<span>${t('photos.gallery')}</span></button>
-    </div>
-    ${
-      n
-        ? `<div class="photo-grid">${photoJob.pages
-            .map(
-              (p, i) => `<figure class="photo-card" data-ph="${p.id}">
-        <img src="${p.thumb || (p.thumb = photoThumb(p))}" alt="${t('photos.page', { n: String(i + 1) })}" />
-        <figcaption>${i + 1}</figcaption>
-        <div class="photo-tools">
-          <button type="button" data-ph-act="left" aria-label="${t('photos.left')}" ${i === 0 ? 'disabled' : ''}>${icon('arrowLeft', 15)}</button>
-          <button type="button" data-ph-act="rotate" aria-label="${t('photos.rotate')}">${icon('rotate', 15)}</button>
-          <button type="button" data-ph-act="crop" aria-label="${t('photos.crop')}">${icon('crop', 15)}</button>
-          <button type="button" data-ph-act="right" aria-label="${t('photos.right')}" ${i === n - 1 ? 'disabled' : ''}>${icon('arrowRight', 15)}</button>
-          <button type="button" data-ph-act="remove" aria-label="${t('photos.remove')}">${icon('trash', 15)}</button>
-        </div>
-      </figure>`
-            )
-            .join('')}</div>`
-        : `<p class="muted photo-empty">${t('photos.empty')}</p>`
-    }
-    ${n ? `<label class="photo-check"><input type="checkbox" id="photoAutoCrop" ${photoJob.autoCrop ? 'checked' : ''} /><span>${t('photos.autoCrop')}</span></label>` : ''}
-    <h4 class="photo-h">${t('photos.size')}</h4>
-    <div class="photo-segs">${sizes.map(([v, k]) => `<button class="seg ${photoJob.size === v ? 'on' : ''}" data-ph-size="${v}" type="button">${t(k)}</button>`).join('')}</div>
-    <h4 class="photo-h">${t('photos.filter')}</h4>
-    <div class="photo-segs">${filters.map(([v, k]) => `<button class="seg ${photoJob.filter === v ? 'on' : ''}" data-ph-filter="${v}" type="button">${t(k)}</button>`).join('')}</div>
-    <h4 class="photo-h">${t('photos.name')}</h4>
-    <input id="photoName" class="photo-name" value="${U.escapeHtml(photoJob.name)}" placeholder="${t('photos.defaultName')}" maxlength="80" />
-    <button class="btn primary photo-create" id="photoCreate" type="button" ${n ? '' : 'disabled'}>${icon('fileText', 17)}<span>${n === 1 ? t('photos.createOne') : t('photos.create', { n: String(n) })}</span></button>`;
-  const body = openSheet({ title: t('photos.title'), html, size: 'tall' });
-  if (!body) return;
-  const q = (sel) => body.querySelector(sel);
-  const keepName = () => {
-    photoJob.name = q('#photoName')?.value || '';
-  };
-  const rerender = () => {
-    keepName();
-    openPhotosTool(false);
-  };
-  const pick = (capture) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    if (capture) input.capture = 'environment';
-    else input.multiple = true;
-    input.addEventListener('change', async () => {
-      const files = [...(input.files || [])];
-      if (!files.length) return;
-      keepName();
-      pushLoading(t('photos.adding'));
-      try {
-        await addPhotoFiles(files);
-      } finally {
-        popLoading();
-      }
-      openPhotosTool(false);
-    });
-    input.click();
-  };
-  q('#photoCamera').addEventListener('click', () => pick(true));
-  q('#photoGallery').addEventListener('click', () => pick(false));
-  body.querySelectorAll('[data-ph-act]').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      const id = btn.closest('[data-ph]').dataset.ph;
-      const i = photoJob.pages.findIndex((p) => p.id === id);
-      if (i < 0) return;
-      const act = btn.dataset.phAct;
-      if (act === 'remove') photoJob.pages.splice(i, 1);
-      else if (act === 'crop') {
-        keepName();
-        openPhotoCropSheet(photoJob.pages[i]);
-        return;
-      } else if (act === 'rotate') {
-        const pg = photoJob.pages[i];
-        pg.rot = (pg.rot + 1) % 4;
-        if (pg.crop) pg.crop = null; // un réglage manuel n'a plus de sens après rotation
-        pg.thumb = '';
-      } else {
-        const j = act === 'left' ? i - 1 : i + 1;
-        if (j >= 0 && j < photoJob.pages.length) [photoJob.pages[i], photoJob.pages[j]] = [photoJob.pages[j], photoJob.pages[i]];
-      }
-      rerender();
-    })
-  );
-  q('#photoAutoCrop')?.addEventListener('change', (ev) => {
-    photoJob.autoCrop = ev.target.checked;
-    photoJob.pages.forEach((p) => (p.thumb = ''));
-    rerender();
-  });
-  body.querySelectorAll('[data-ph-size]').forEach((b) =>
-    b.addEventListener('click', () => {
-      photoJob.size = b.dataset.phSize;
-      rerender();
-    })
-  );
-  body.querySelectorAll('[data-ph-filter]').forEach((b) =>
-    b.addEventListener('click', () => {
-      photoJob.filter = b.dataset.phFilter;
-      photoJob.pages.forEach((p) => (p.thumb = ''));
-      rerender();
-    })
-  );
-  q('#photoCreate').addEventListener('click', async () => {
-    if (!photoJob.pages.length) return;
-    keepName();
-    const count = photoJob.pages.length;
-    const base = (photoJob.name || '').trim() || `${t('photos.defaultName')} ${new Date().toISOString().slice(0, 10)}`;
-    const name = /\.pdf$/i.test(base) ? base : `${base}.pdf`;
-    closeSheet();
-    pushLoading(t('photos.working'));
-    let bytes;
-    try {
-      bytes = await buildPhotoPdf();
-    } catch (err) {
-      console.warn('[photos]', err);
-      toast(t('photos.badImage'), 'error');
-      return;
-    } finally {
-      popLoading();
-    }
-    photoJob.pages = [];
-    await openPdfBytes(new Uint8Array(bytes), name, '', { readOnly: true });
-    routeTo('doc');
-    toast(t('photos.done', { n: String(count) }), 'success', { duration: 5000 });
-  });
+  photoEditor.open(reset);
 }
 
 /** Routes des outils : ouvre le document si nécessaire, puis l'outil. */

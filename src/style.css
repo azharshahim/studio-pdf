@@ -6585,3 +6585,23 @@ body:not(.reading) .overlay {
   background: #10b981;
   color: #fff;
 }
+.pe-compare {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 13px;
+  touch-action: none;
+  user-select: none;
+}
+.pe-compare[hidden] {
+  display: none;
+}

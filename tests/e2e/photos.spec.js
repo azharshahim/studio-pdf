@@ -60,6 +60,15 @@ test.describe('Photos en PDF', () => {
     await expect(page.locator('#peLoupe')).toBeHidden();
 
     await page.locator('#peTabLook').tap();
+    await expect(page.locator('[data-pe-filter]')).toHaveCount(5);
+    await page.locator('[data-pe-filter="shadow"]').tap();
+    await expect(page.locator('[data-pe-filter="shadow"]')).toHaveClass(/on/);
+    // Comparer : l'aperçu reste affiché tant que le bouton est maintenu.
+    const cmpBox = await page.locator('#peCompare').boundingBox();
+    await page.mouse.move(cmpBox.x + 10, cmpBox.y + 10);
+    await page.mouse.down();
+    await expect(page.locator('#peCanvas')).toBeVisible();
+    await page.mouse.up();
     await page.locator('[data-pe-filter="bw"]').tap();
     await expect(page.locator('[data-pe-filter="bw"]')).toHaveClass(/on/);
     await page.locator('#peNext').tap();

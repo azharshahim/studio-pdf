@@ -85,3 +85,29 @@ describe('détection du cadre utile (rognage automatique)', () => {
     expect(boxFromPixels(d, 80, 80)).toBeNull();
   });
 });
+
+import { shadowPixels } from '../src/photoPdf.js';
+
+describe('suppression des ombres', () => {
+  it('rend le papier uniforme malgré un dégradé d’éclairage et garde l’encre sombre', () => {
+    const w = 64;
+    const h = 64;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const light = 120 + (x / w) * 120; // ombre à gauche, lumière à droite
+        const ink = x === 32 && y > 20 && y < 44;
+        const v = ink ? light * 0.2 : light;
+        const i = (y * w + x) * 4;
+        data[i] = data[i + 1] = data[i + 2] = v;
+        data[i + 3] = 255;
+      }
+    }
+    const small = new Uint8ClampedArray(data); // même taille : fond estimé = flou de l’image
+    shadowPixels(data, w, h, small, w, h);
+    const paperLeft = data[(10 * w + 4) * 4];
+    const paperRight = data[(10 * w + 58) * 4];
+    expect(Math.abs(paperLeft - paperRight)).toBeLessThan(40);
+    expect(data[(32 * w + 32) * 4]).toBeLessThan(paperLeft * 0.8);
+  });
+});

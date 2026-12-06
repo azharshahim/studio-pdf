@@ -173,9 +173,142 @@ export function cropCanvas(canvas, box) {
   return out;
 }
 
+
+/** Flou de boîte séparable (rayon r) sur un plan Float32 w×h. */
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) {
+    let acc = 0;
+    let cnt = 0;
+    const row = y * w;
+    for (let x = -r; x <= r; x++) {
+      if (x >= 0 && x < w) {
+        acc += src[row + x];
+        cnt++;
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      tmp[row + x] = acc / cnt;
+      const add = x + r + 1;
+      const del = x - r;
+      if (add < w) {
+        acc += src[row + add];
+        cnt++;
+      }
+      if (del >= 0) {
+        acc -= src[row + del];
+        cnt--;
+      }
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    let cnt = 0;
+    for (let y = -r; y <= r; y++) {
+      if (y >= 0 && y < h) {
+        acc += tmp[y * w + x];
+        cnt++;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = acc / cnt;
+      const add = y + r + 1;
+      const del = y - r;
+      if (add < h) {
+        acc += tmp[add * w + x];
+        cnt++;
+      }
+      if (del >= 0) {
+        acc -= tmp[del * w + x];
+        cnt--;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Supprime les ombres et l'éclairage inégal : chaque pixel est divisé par le fond
+ * estimé (flou fort d'une copie réduite). Principe repris de ScanPro AI.
+ * @param {Uint8ClampedArray} data RGBA du canevas à corriger (modifié sur place)
+ * @param {Uint8ClampedArray} small RGBA d'une copie réduite (sw×sh) de la même image
+ */
+export function shadowPixels(data, w, h, small, sw, sh) {
+  const bg = [0, 1, 2].map((c) => {
+    const plane = new Float32Array(sw * sh);
+    for (let i = 0, j = 0; j < sw * sh; i += 4, j++) plane[j] = small[i + c];
+    return boxBlur(plane, sw, sh, Math.max(4, Math.round(Math.min(sw, sh) * 0.1)));
+  });
+  const gx = sw / w;
+  const gy = sh / h;
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(sh - 1.001, y * gy);
+    const y0 = fy | 0;
+    const y1 = Math.min(sh - 1, y0 + 1);
+    const wy = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(sw - 1.001, x * gx);
+      const x0 = fx | 0;
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const wx = fx - x0;
+      const di = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const ch = bg[c];
+        const b = Math.max(
+          24,
+          ch[y0 * sw + x0] * (1 - wx) * (1 - wy) + ch[y0 * sw + x1] * wx * (1 - wy) + ch[y1 * sw + x0] * (1 - wx) * wy + ch[y1 * sw + x1] * wx * wy
+        );
+        const v = (data[di + c] / b) * 232;
+        data[di + c] = v > 255 ? 255 : v;
+      }
+    }
+  }
+}
+
+function shadowCanvas(canvas) {
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0);
+  const k = Math.min(1, 320 / Math.max(out.width, out.height));
+  const sw = Math.max(8, Math.round(out.width * k));
+  const sh = Math.max(8, Math.round(out.height * k));
+  const sm = document.createElement('canvas');
+  sm.width = sw;
+  sm.height = sh;
+  const sctx = sm.getContext('2d', { willReadFrequently: true });
+  sctx.drawImage(canvas, 0, 0, sw, sh);
+  const img = ctx.getImageData(0, 0, out.width, out.height);
+  shadowPixels(img.data, out.width, out.height, sctx.getImageData(0, 0, sw, sh).data, sw, sh);
+  ctx.putImageData(img, 0, 0);
+  return out;
+}
+
+/** « Magique » : ombres retirées, fond blanchi, encre renforcée, couleurs conservées. */
+function magicCanvas(canvas) {
+  const out = enhanceContrast(shadowCanvas(canvas));
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(0, 0, out.width, out.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      let v = d[i + c];
+      if (v > 238) v = 255;
+      else v = 255 * Math.pow(v / 255, 1.12);
+      d[i + c] = v;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return out;
+}
+
 /** Applique un filtre : 'color' (rien), 'document' (contraste, gris) ou 'bw' (noir et blanc). */
 export function applyFilter(canvas, filter = 'color') {
   if (filter === 'color') return canvas;
+  if (filter === 'shadow') return shadowCanvas(canvas);
+  if (filter === 'magic') return magicCanvas(canvas);
   const copy = document.createElement('canvas');
   copy.width = canvas.width;
   copy.height = canvas.height;

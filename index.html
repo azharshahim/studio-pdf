@@ -161,6 +161,7 @@
         </aside>
 
         <main class="viewer">
+          <div class="page-pill" id="pagePill" hidden></div>
           <div class="viewer-top" id="viewerTop">
             <div class="page-nav">
               <button class="icon-btn" id="btnPrev" title="Page précédente (←)" data-icon="chevronLeft"></button>
@@ -574,6 +575,7 @@
               <option value="0.75" data-i18n="scanq.low">Légère (fichier plus petit)</option>
             </select>
             <p class="muted small" data-i18n="scanq.hint">S’applique aux pages scannées dont le texte est modifié.</p>
+            <button class="linkbtn tools-version" id="toolsVersion" type="button"></button>
           </div>
           <div class="diag-row">
             <button class="btn soft wide" id="aiSettingsBtn" type="button"><span data-icon="sparkle"></span><span data-i18n="ai.settings.title">Assistant IA (réglages)</span></button>

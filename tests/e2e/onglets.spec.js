@@ -8,6 +8,9 @@ async function pdf(texts) {
   return Buffer.from(await doc.save());
 }
 
+// Les onglets n'existent que sur grand écran : sur téléphone, la liste des documents ouverts remplace la barre d'onglets.
+test.use({ viewport: { width: 1100, height: 800 } });
+
 test.describe('Onglets et combinaison', () => {
   test('plusieurs PDF = un onglet chacun ; combiner dans l’ordre voulu', async ({ page }) => {
     await page.addInitScript(() => {

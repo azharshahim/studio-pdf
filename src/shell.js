@@ -189,6 +189,7 @@ export function showOnboarding() {
 
 export function initShell(options = {}) {
   handlers = { ...handlers, ...options };
+  initSheetSwipe();
   document.querySelectorAll('.tabitem').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.route;
@@ -212,4 +213,79 @@ export function initShell(options = {}) {
   });
   renderTools();
   routeTo(document.body.classList.contains('no-doc') ? 'home' : 'doc');
+}
+
+
+/* ───── Glisser une feuille vers le bas pour la fermer (téléphone) ───── */
+export function initSheetSwipe() {
+  const section = $('sheet');
+  if (!section || section.dataset.swipe) return;
+  section.dataset.swipe = '1';
+  const body = $('sheetBody');
+  const head = section.querySelector('.sheet-head');
+  let y0 = 0;
+  let t0 = 0;
+  let dy = 0;
+  let dragging = false;
+  let armed = false;
+  const narrow = () => window.matchMedia('(max-width: 700px)').matches;
+  const reset = (animate) => {
+    section.style.transition = animate ? 'transform 0.2s ease' : '';
+    section.style.transform = '';
+    if (animate) setTimeout(() => (section.style.transition = ''), 220);
+  };
+  section.addEventListener(
+    'touchstart',
+    (e) => {
+      armed = false;
+      dragging = false;
+      if (!narrow() || section.dataset.size === 'full' || e.touches.length !== 1) return;
+      if (e.target.closest('input, textarea, select, [data-no-swipe], canvas')) return;
+      const fromHead = !!e.target.closest('.sheet-head');
+      if (!fromHead && body.scrollTop > 0) return;
+      armed = true;
+      y0 = e.touches[0].clientY;
+      t0 = Date.now();
+      dy = 0;
+      section.dataset.fromHead = fromHead ? '1' : '';
+    },
+    { passive: true }
+  );
+  section.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!armed) return;
+      dy = e.touches[0].clientY - y0;
+      if (!dragging) {
+        if (dy < 8) {
+          if (dy < -8) armed = false;
+          return;
+        }
+        if (!section.dataset.fromHead && body.scrollTop > 0) {
+          armed = false;
+          return;
+        }
+        dragging = true;
+        section.style.transition = 'none';
+      }
+      if (e.cancelable) e.preventDefault();
+      section.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    },
+    { passive: false }
+  );
+  const end = () => {
+    if (!armed) return;
+    armed = false;
+    if (!dragging) return;
+    dragging = false;
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    if (dy > 110 || (fast && dy > 40)) {
+      reset(false);
+      closeSheet();
+    } else {
+      reset(true);
+    }
+  };
+  section.addEventListener('touchend', end);
+  section.addEventListener('touchcancel', end);
 }

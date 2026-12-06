@@ -1484,6 +1484,11 @@ function updatePageNav() {
   els.btnPrev.disabled = !has || state.pageIndex <= 0;
   els.btnNext.disabled = !has || state.pageIndex >= state.numPages - 1;
   els.pageInput.disabled = !has;
+  const pill = document.getElementById('pagePill');
+  if (pill) {
+    pill.hidden = !(has && state.numPages > 1);
+    pill.textContent = `${state.pageIndex + 1} / ${state.numPages}`;
+  }
   if (els.pgCurrent) els.pgCurrent.textContent = has ? state.pageIndex + 1 : 0;
   if (els.pgTotal) els.pgTotal.textContent = has ? state.numPages : 0;
 }
@@ -2774,37 +2779,51 @@ function openRenameSheet() {
 
 function openDocMenu() {
   if (!state.engine) return;
-  const items = [
-    isReading()
-      ? { id: 'edit', icon: 'edit', title: 'menu.edit', hint: 'menu.editHint' }
-      : { id: 'read', icon: 'eye', title: 'menu.read', hint: 'menu.readHint' },
-    { id: 'rename', icon: 'edit', title: 'rename.title', hint: 'rename.label' },
-    { id: 'combine', icon: 'layers', title: 'tool.combine', hint: 'tool.combineDesc' },
-    { id: 'save', icon: 'save', title: 'menu.save', hint: 'menu.saveHint' },
-    { id: 'export', icon: 'download', title: 'menu.export', hint: 'menu.exportHint' },
-    { id: 'download', icon: 'download', title: 'menu.download', hint: 'menu.downloadHint' },
-    { id: 'share', icon: 'share', title: 'menu.share', hint: 'menu.shareHint' },
-    { id: 'print', icon: 'printer', title: 'menu.print', hint: 'menu.printHint' },
-    { id: 'compress', icon: 'compress', title: 'menu.compress', hint: 'menu.compressHint' },
-    { id: 'convert', icon: 'convert', title: 'menu.convert', hint: 'menu.convertHint' },
-    { id: 'password', icon: 'lock', title: 'menu.password', hint: 'menu.passwordHint' },
-    { id: 'headerfooter', icon: 'fileText', title: 'dt.hf.menu', hint: 'dt.hf.menuHint' },
-    { id: 'bookmarks', icon: 'note', title: 'dt.bm.title', hint: 'dt.bm.menuHint' },
-    { id: 'compare', icon: 'searchDoc', title: 'dt.cmp.title', hint: 'dt.cmp.menuHint' },
-    { id: 'search', icon: 'search', title: 'menu.search', hint: 'menu.searchHint' },
+  // Groupes séparés par un filet, comme dans les visionneuses mobiles : affichage, document, enregistrement, outils.
+  const groups = [
+    [
+      isReading() ? { id: 'edit', icon: 'edit', title: 'menu.edit' } : { id: 'read', icon: 'eye', title: 'menu.read' },
+      { id: 'search', icon: 'search', title: 'menu.search' },
+      { id: 'bookmarks', icon: 'note', title: 'dt.bm.title' },
+      { id: 'compare', icon: 'searchDoc', title: 'dt.cmp.title' },
+    ],
+    [
+      { id: 'rename', icon: 'edit', title: 'rename.title' },
+      { id: 'headerfooter', icon: 'fileText', title: 'dt.hf.menu' },
+    ],
+    [
+      { id: 'save', icon: 'save', title: 'menu.save' },
+      { id: 'download', icon: 'download', title: 'menu.download' },
+      { id: 'export', icon: 'download', title: 'menu.export' },
+      { id: 'share', icon: 'share', title: 'menu.share' },
+    ],
+    [
+      { id: 'combine', icon: 'layers', title: 'tool.combine' },
+      { id: 'compress', icon: 'compress', title: 'menu.compress' },
+      { id: 'convert', icon: 'convert', title: 'menu.convert' },
+      { id: 'password', icon: 'lock', title: 'menu.password' },
+    ],
   ];
-  const rows = items
+  const rows = groups
     .map(
-      (it) => `<button class="sheet-row" data-doc-menu="${it.id}" type="button">
-        <span class="sheet-row-icon">${icon(it.icon, 19)}</span>
-        <span class="sheet-row-text"><strong>${t(it.title)}</strong><span>${t(it.hint)}</span></span>
-        ${icon('chevronRight', 16)}
+      (g) =>
+        `<div class="menu-group">${g
+          .map(
+            (it) => `<button class="menu-row" data-doc-menu="${it.id}" type="button">
+        <span class="menu-row-icon">${icon(it.icon, 20)}</span>
+        <span class="menu-row-title">${t(it.title)}</span>
       </button>`
+          )
+          .join('')}</div>`
     )
     .join('');
+  const meta = t('menu.meta', { pages: state.numPages || 1, size: U.formatBytes(state.bytes?.byteLength || 0) });
   const body = openSheet({
-    title: U.baseName(state.fileName || t('menu.title')),
-    html: `<div class="sheet-list">${rows}</div>`,
+    title: '',
+    html: `<div class="menu-head">
+        <div class="menu-head-text"><strong>${U.escapeHtml(U.baseName(state.fileName || t('menu.title')))}</strong><span>${U.escapeHtml(meta)}</span></div>
+        <button class="icon-btn" data-doc-menu="print" type="button" aria-label="${t('menu.print')}">${icon('printer', 22)}</button>
+      </div>${rows}`,
     className: 'doc-menu',
   });
   body?.querySelectorAll('[data-doc-menu]').forEach((btn) => {
@@ -2832,6 +2851,26 @@ function openDocMenu() {
       }, 260);
     });
   });
+}
+
+/** Téléphone : le nom du fichier ouvre la liste des documents ouverts (les onglets y sont masqués). */
+function openDocSwitcher() {
+  if (openTabs.length < 2) return;
+  const rows = openTabs
+    .map(
+      (tab) => `<button class="menu-row${tab.key === state.hash ? ' on' : ''}" data-switch="${U.escapeHtml(tab.key)}" type="button">
+        <span class="menu-row-icon">${icon('file', 20)}</span>
+        <span class="menu-row-title">${U.escapeHtml(U.baseName(tab.name))}</span>
+      </button>`
+    )
+    .join('');
+  const body = openSheet({ title: t('tabs.switch'), html: `<div class="menu-group">${rows}</div>`, className: 'doc-menu' });
+  body?.querySelectorAll('[data-switch]').forEach((b) =>
+    b.addEventListener('click', () => {
+      closeSheet();
+      switchTab(b.dataset.switch);
+    })
+  );
 }
 
 /* ─────────────── Sélecteur de polices : aperçu de chaque police + recherche ─────────────── */
@@ -3558,7 +3597,10 @@ function bindFormatbar() {
   bindDock();
   els.btnDocMenu?.addEventListener('click', openDocMenu);
   els.fileChip?.addEventListener('click', () => {
-    if (state.engine) openRenameSheet();
+    if (!state.engine) return;
+    // Téléphone avec plusieurs documents : liste des documents ouverts (renommer reste dans le menu ⋮).
+    if (window.innerWidth <= 700 && openTabs.length >= 2) openDocSwitcher();
+    else openRenameSheet();
   });
   document.getElementById('replaceOne')?.addEventListener('click', () => replaceMatches(false));
   document.getElementById('replaceAll')?.addEventListener('click', () => replaceMatches(true));
@@ -9409,6 +9451,11 @@ function registerServiceWorker() {
   if (chip) {
     chip.textContent = `v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}`;
     chip.addEventListener('click', openVersionSheet);
+  }
+  const toolsVersion = document.getElementById('toolsVersion');
+  if (toolsVersion) {
+    toolsVersion.textContent = t('tools.version', { v: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev' });
+    toolsVersion.addEventListener('click', openVersionSheet);
   }
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   const swUrl = U.assetUrl('sw.js');

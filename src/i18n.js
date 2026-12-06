@@ -843,6 +843,10 @@ const DICT = {
     "pe.fMagic": "Magique",
     "pe.fShadow": "Sans ombre",
     "pe.compare": "Comparer (maintenir)",
+    "ocr.engine": "Moteur de lecture",
+    "ocr.enginePaddle": "PaddleOCR (précis, plus lent)",
+    "ocr.engineTess": "Tesseract (rapide)",
+    "ocr.engineHint": "Tesseract est le plus rapide. Choisis PaddleOCR pour les photos difficiles (français, anglais, espagnol, allemand) ; l’arabe utilise toujours Tesseract.",
   },
   en: {
     'app.tagline': 'OCR & EDITING',
@@ -1675,6 +1679,10 @@ const DICT = {
     "pe.fMagic": "Magic",
     "pe.fShadow": "No shadow",
     "pe.compare": "Compare (hold)",
+    "ocr.engine": "Reading engine",
+    "ocr.enginePaddle": "PaddleOCR (accurate, slower)",
+    "ocr.engineTess": "Tesseract (fast)",
+    "ocr.engineHint": "Tesseract is faster. Pick PaddleOCR for difficult photos (French, English, Spanish, German); Arabic always uses Tesseract.",
   },
   ar: {
     'app.tagline': 'قارئ OCR وتحرير',

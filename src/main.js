@@ -1,7 +1,7 @@
 import './polyfills.js';
 import './style.css';
 import { PdfEngine, pdfRectToViewportRect, fontTraits } from './pdfEngine.js';
-import { recognizeCanvas, recognizeLine, terminateOcr } from './ocrEngine.js';
+import { recognizeCanvas, recognizeLine, terminateOcr, getOcrEngine, setOcrEngine } from './ocrEngine.js';
 import { enhanceContrast, deskewCanvas } from './imagePrep.js';
 import {
   CLEAN_PRESETS,
@@ -5249,6 +5249,16 @@ function initDiagnostics() {
     /* stockage indisponible */
   }
   initScanQuality();
+  // Choix du moteur de lecture (PaddleOCR par défaut, Tesseract en secours).
+  const engineSeg = document.getElementById('ocrEngineSeg');
+  const paintEngine = () => engineSeg?.querySelectorAll('[data-engine]').forEach((b) => b.classList.toggle('on', b.dataset.engine === getOcrEngine()));
+  engineSeg?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-engine]');
+    if (!b) return;
+    setOcrEngine(b.dataset.engine);
+    paintEngine();
+  });
+  paintEngine();
   initAiAssistant();
   els.diagToggle?.addEventListener('change', () => setDiagnostics(els.diagToggle.checked));
   setDiagnostics(saved);

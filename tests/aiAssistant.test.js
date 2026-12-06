@@ -222,3 +222,21 @@ describe('photos jointes', () => {
     expect(fitSize(800, 600, 1600)).toEqual({ width: 800, height: 600 });
   });
 });
+
+import { askClaudeText, buildChatRequest } from '../src/aiAssistant.js';
+describe('assistant de document (texte libre)', () => {
+  it('buildChatRequest : résumé, sans outil, texte exact', () => {
+    const r = buildChatRequest({ task: 'summary', docText: 'Contrat de test.' });
+    expect(r.userText).toContain('Résume ce document');
+    expect(r.userText).toContain('Contrat de test.');
+    expect(r.body.tools).toBeUndefined();
+    expect(r.body.messages[0].content).toBe(r.userText);
+  });
+  it('askClaudeText : renvoie le texte et mappe les erreurs', async () => {
+    const ok = async () => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'Réponse' }] }) });
+    expect(await askClaudeText({ apiKey: 'k', request: buildChatRequest({ docText: 'x' }), fetchImpl: ok })).toBe('Réponse');
+    const bad = async () => ({ ok: false, status: 401, json: async () => ({ error: { message: 'no' } }) });
+    await expect(askClaudeText({ apiKey: 'k', request: buildChatRequest({ docText: 'x' }), fetchImpl: bad })).rejects.toMatchObject({ code: 'key' });
+    await expect(askClaudeText({ request: buildChatRequest({ docText: 'x' }) })).rejects.toMatchObject({ code: 'key' });
+  });
+});

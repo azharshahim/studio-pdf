@@ -5,6 +5,7 @@ test('le mode diagnostic est désactivé par défaut et suit le curseur', async 
   await page.addInitScript(() => {
     try {
       localStorage.setItem('pdf-studio-onboarded', '1');
+      localStorage.setItem('pdfstudio.keyboardDefer', '0');
       localStorage.setItem('pdf-studio-lang', 'fr');
     } catch {
       /* stockage indisponible */

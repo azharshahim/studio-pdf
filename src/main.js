@@ -269,7 +269,16 @@ const els = {
 const ui = createUi(els);
 const { toast, pushLoading, popLoading, confirmMissingGlyphs, askPassword, askConfirm } = ui;
 
+function loadReadLayout() {
+  try {
+    return localStorage.getItem('pdfstudio.readLayout') === 'page' ? 'page' : 'continuous';
+  } catch {
+    return 'continuous';
+  }
+}
+
 const state = {
+  readLayout: loadReadLayout(),
   engine: null,
   bytes: null,
   fileName: 'document.pdf',
@@ -546,6 +555,7 @@ function bindPageFlip() {
     document.body.dataset.route === 'doc' &&
     !isContinuousRead() &&
     (!isReading() ||
+      state.readLayout === 'page' ||
       document.body.classList.contains('annotating') ||
       document.body.classList.contains('fillsign')) &&
     !isGestureBusy() &&
@@ -826,9 +836,23 @@ function isContinuousRead() {
   return (
     !!state.engine &&
     isReading() &&
+    state.readLayout !== 'page' &&
     !document.body.classList.contains('annotating') &&
     !document.body.classList.contains('fillsign')
   );
+}
+
+/** Lecture : défilement continu (par défaut) ou page par page. */
+function toggleReadLayout() {
+  state.readLayout = state.readLayout === 'page' ? 'continuous' : 'page';
+  try {
+    localStorage.setItem('pdfstudio.readLayout', state.readLayout);
+  } catch {
+    /* préférence non conservée */
+  }
+  if (!state.engine) return;
+  renderCurrent();
+  toast(t(state.readLayout === 'page' ? 'menu.layoutPageOn' : 'menu.layoutContOn'), 'info', { duration: 1800 });
 }
 
 const continuousState = {
@@ -2790,6 +2814,13 @@ function openDocMenu() {
     [
       isReading() ? { id: 'edit', icon: 'edit', title: 'menu.edit' } : { id: 'read', icon: 'eye', title: 'menu.read' },
       { id: 'assistant', icon: 'sparkle', title: 'as.menu' },
+      ...(isReading()
+        ? [
+            state.readLayout === 'page'
+              ? { id: 'layout', icon: 'layers', title: 'menu.layoutContinuous' }
+              : { id: 'layout', icon: 'file', title: 'menu.layoutPage' },
+          ]
+        : []),
       { id: 'search', icon: 'search', title: 'menu.search' },
       { id: 'bookmarks', icon: 'note', title: 'dt.bm.title' },
       { id: 'compare', icon: 'searchDoc', title: 'dt.cmp.title' },
@@ -2841,6 +2872,7 @@ function openDocMenu() {
       setTimeout(() => {
         if (id === 'edit') setReadMode(false);
         else if (id === 'read') setReadMode(true);
+        else if (id === 'layout') toggleReadLayout();
         else if (id === 'rename') openRenameSheet();
         else if (id === 'combine') openTool('combine');
         else if (id === 'save') handleSave();
@@ -4533,7 +4565,7 @@ async function selectLine(lineId) {
     viewToken,
   };
   renderOverlay();
-  inline.open(edit, { isNew: true, caret });
+  inline.open(edit, { isNew: true, caret, deferKeyboard: coarsePointer() });
   showEditingUi();
   syncFormatbar();
   renderEditList();
@@ -4561,7 +4593,7 @@ function selectEdit(id) {
     viewToken,
   };
   renderOverlay();
-  inline.open(edit, { isNew: false, caret });
+  inline.open(edit, { isNew: false, caret, deferKeyboard: coarsePointer() });
   showEditingUi();
   syncFormatbar();
   renderEditList();
@@ -4660,6 +4692,16 @@ function duplicateActiveEdit() {
   scheduleAutosave();
 }
 
+/** Écran tactile : le clavier ne doit pas s'ouvrir tout seul. */
+function coarsePointer() {
+  try {
+    if (localStorage.getItem('pdfstudio.keyboardDefer') === '0') return false;
+  } catch {
+    /* réglage absent */
+  }
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
 function startAddText() {
   if (!state.engine) return;
   closeActive();
@@ -4707,7 +4749,7 @@ function placeTextAt(cssX, cssY) {
   state.active = { edit, before, snapshot: { sig: editSignature(edit), data: U.clone(edit) }, isNew: true };
   cancelAddMode(true);
   renderOverlay();
-  inline.open(edit, { isNew: true });
+  inline.open(edit, { isNew: true, deferKeyboard: coarsePointer() });
   showEditingUi();
   renderEditList();
   updateExportUi();
@@ -7966,7 +8008,7 @@ function useFillArea(area) {
   state.edits.push(edit);
   state.active = { edit, before: U.clone(state.edits), isNew: true };
   renderOverlay();
-  inline.open(edit, { isNew: true });
+  inline.open(edit, { isNew: true, deferKeyboard: coarsePointer() });
   showEditingUi();
   syncFormatbar();
 }

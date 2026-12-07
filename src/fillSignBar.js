@@ -114,7 +114,9 @@ export function createFillSignBar({ t, icon, markup, getScale, tools }) {
 
   /* Loupe : pendant le déplacement d'un objet, agrandit la page sous le doigt. */
   let dragging = false;
+  let dragNode = null;
   const ctx = loupe?.querySelector('canvas')?.getContext('2d');
+  const objLayer = loupe?.querySelector('.fs-loupe-obj');
   function draw(x, y) {
     if (!ctx || !loupe) return;
     const els = document.elementsFromPoint(x, y);
@@ -127,6 +129,26 @@ export function createFillSignBar({ t, icon, markup, getScale, tools }) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, size, size);
     ctx.drawImage(cv, (x - r.left - half) * k, (y - r.top - half) * k, half * 2 * k, half * 2 * k, 0, 0, size, size);
+    // La signature (ou la coche, la date…) en cours de déplacement apparaît aussi dans la loupe.
+    if (objLayer && dragNode?.isConnected) {
+      const or = dragNode.getBoundingClientRect();
+      const zoom = size / (half * 2);
+      objLayer.innerHTML = '';
+      const clone = dragNode.cloneNode(true);
+      clone.classList.remove('selected');
+      clone.querySelectorAll('.mk-handles').forEach((n) => n.remove());
+      Object.assign(clone.style, {
+        position: 'absolute',
+        left: `${dragNode.offsetLeft - (x - half - (or.left - dragNode.offsetLeft))}px`,
+        top: `${dragNode.offsetTop - (y - half - (or.top - dragNode.offsetTop))}px`,
+        pointerEvents: 'none',
+        outline: 'none',
+      });
+      objLayer.style.transform = `scale(${zoom})`;
+      objLayer.style.width = `${half * 2}px`;
+      objLayer.style.height = `${half * 2}px`;
+      objLayer.appendChild(clone);
+    }
     const lx = Math.min(Math.max(8, x - size / 2), window.innerWidth - size - 8);
     const ly = Math.max(8, y - size - 56);
     loupe.style.transform = `translate(${lx}px, ${ly}px)`;
@@ -137,7 +159,10 @@ export function createFillSignBar({ t, icon, markup, getScale, tools }) {
     (e) => {
       if (!document.body.classList.contains('fillsign')) return;
       const mk = e.target.closest?.('.mk.selected');
-      if (mk && !e.target.closest('[data-mk-handle]')) dragging = true;
+      if (mk && !e.target.closest('[data-mk-handle]')) {
+        dragging = true;
+        dragNode = mk;
+      }
     },
     true
   );
@@ -146,6 +171,8 @@ export function createFillSignBar({ t, icon, markup, getScale, tools }) {
   });
   const stop = () => {
     dragging = false;
+    dragNode = null;
+    if (objLayer) objLayer.innerHTML = '';
     if (loupe) loupe.hidden = true;
   };
   document.addEventListener('pointerup', stop);

@@ -6938,3 +6938,7 @@ body:not(.reading) .overlay {
   }
 }
 body.annotating .ai-fab { display: none !important; }
+.fs-loupe { position: fixed; }
+.fs-loupe canvas { position: absolute; inset: 0; }
+.fs-loupe-obj { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none; }
+.fs-loupe-obj .mk { pointer-events: none !important; }

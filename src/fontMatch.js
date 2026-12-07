@@ -34,7 +34,7 @@ const RULES = [
   [/^calibri|^carlito|^candara/, 'Carlito'],
   [/^cambria|^caladea|^constantia/, 'Caladea'],
   [/^georgia/, 'Gelasio'],
-  [/^verdana|^tahoma|^dejavusans|^bitstreamvera|^lucidagrande|^geneva/, 'DejaVu Sans'],
+  [/^verdana|^tahoma|^dejavusans(?!mono)|^bitstreamvera|^lucidagrande|^geneva/, 'DejaVu Sans'],
   [/^segoescript|^lucidahandwriting|^brushscript|^monotypecorsiva|^zapfchancery|^mistral|^kunstler|^edwardian|^vivaldi/, 'Dancing Script'],
   [/^segoeui|^segoe|^selawik|^lucidasans|^corbel|^aptos|^sfpro|^sanfrancisco|^systemui|^applesystem|^blinkmacsystemfont/, 'Open Sans'],
   [/^trebuchet|^helveticaneue/, 'Fira Sans'],

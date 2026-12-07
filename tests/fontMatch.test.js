@@ -51,3 +51,10 @@ describe('correspondance des polices du PDF', () => {
     for (const [, target] of FONT_RULES) expect(ids.has(target), target).toBe(true);
   });
 });
+
+describe('DejaVu Sans Mono (bulletins de paie)', () => {
+  it('reste en chasse fixe, pas en DejaVu Sans', () => {
+    expect(r('IKCJUC+DejaVu-Sans-Mono').family).not.toBe('DejaVu Sans');
+    expect(r('DejaVu-Sans').family).toBe('DejaVu Sans');
+  });
+});

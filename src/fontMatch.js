@@ -91,6 +91,9 @@ export function resolveFontFamily(name, matchCatalog, fallback = 'Helvetica') {
   const direct = matchCatalog?.(name);
   if (direct) return { family: direct, bold, italic, how: 'catalog' };
   for (const [re, family] of RULES) if (re.test(base)) return { family, bold, italic, how: 'alias' };
+  // Le nom complet peut en dire plus que la famille seule (« DejaVu-Sans-Mono » → base « dejavu »).
+  const full = String(name).replace(/^[A-Z]{6}\+/, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  for (const [re, family] of RULES) if (re.test(full)) return { family, bold, italic, how: 'alias' };
   return { family: guessByKeywords(base, fallback), bold, italic, how: 'guess' };
 }
 

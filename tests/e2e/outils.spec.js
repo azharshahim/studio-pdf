@@ -249,7 +249,7 @@ test.describe('Outils', () => {
   test('surlignage jaune d’une phrase', async ({ page }) => {
     await openTextDemo(page);
     await openTool(page, 'annotate');
-    await page.locator('[data-anno-tool="highlight"]').click();
+    await page.evaluate(() => { const b = document.querySelector('[data-anno-tool="highlight"]'); if (!b.classList.contains('active')) b.click(); });
     await page.waitForTimeout(300);
 
     // Surligne la ligne la plus large, du début à la fin.

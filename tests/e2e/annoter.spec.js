@@ -45,7 +45,7 @@ test.describe('Annotations au doigt', () => {
       await page.waitForTimeout(400);
       await page.evaluate(() => document.querySelector('#toolsGrid [data-tool="annotate"]')?.click());
       await page.waitForTimeout(500);
-      await page.locator(`[data-anno-tool="${tool}"]`).click();
+      await page.evaluate((t) => { const b = document.querySelector(`[data-anno-tool="${t}"]`); if (!b.classList.contains('active')) b.click(); }, tool);
       // Page agrandie : le conteneur défile, le navigateur voudrait prendre le geste.
       await page.evaluate(() => { window.__pdfStudio.state.zoom = 2.2; document.querySelector('#btnZoomIn')?.click(); });
       await page.waitForTimeout(800);

@@ -53,7 +53,7 @@ test.describe('Reflux d’un paragraphe entier en mode Modifier', () => {
     await init(page);
     const buffer = await buildParagraphPdfBuffer();
 
-    // 1. Téléphone (393x851) -> par défaut « Par ligne »
+    // 1. Téléphone (393x851) -> par défaut « Par paragraphe » (comme Adobe)
     await page.setViewportSize({ width: 393, height: 851 });
     await page.goto('/?open=home', { waitUntil: 'domcontentloaded' });
     await page.locator('#fileInput').setInputFiles({
@@ -64,15 +64,16 @@ test.describe('Reflux d’un paragraphe entier en mode Modifier', () => {
     await expect(page.locator('#docDock [data-dock="edit"]')).toBeVisible({ timeout: 20_000 });
     await page.locator('#docDock [data-dock="edit"]').click();
 
-    await expect.poll(async () => page.evaluate(() => window.__pdfStudio.currentEditGranularity())).toBe('line');
-    await expect(page.locator('#overlay .line-block.para-block')).toHaveCount(0);
-    await expect(page.locator('#overlay .line-block')).toHaveCount(5);
-
-    // Bascule vers « Modifier par paragraphe » via le bouton du mode Modifier sur téléphone
-    await page.locator('#btnEditGranularity').click();
     await expect.poll(async () => page.evaluate(() => window.__pdfStudio.currentEditGranularity())).toBe('paragraph');
     await expect(page.locator('#overlay .line-block.para-block')).toHaveCount(1);
     await expect(page.locator('#overlay .line-block')).toHaveCount(3);
+
+    // Bascule vers « Par ligne » via le bouton du mode Modifier
+    await page.locator('#btnEditGranularity').click();
+    await expect.poll(async () => page.evaluate(() => window.__pdfStudio.currentEditGranularity())).toBe('line');
+    await expect(page.locator('#overlay .line-block.para-block')).toHaveCount(0);
+    await expect(page.locator('#overlay .line-block')).toHaveCount(5);
+    await page.evaluate(() => localStorage.removeItem('pdfstudio.editUnit'));
 
     // 2. PC (1280x800) sur une session fraîche -> par défaut « Modifier par paragraphe »
     await page.setViewportSize({ width: 1280, height: 800 });

@@ -116,14 +116,14 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
         // Un « espace » large entre deux cellules d'un tableau (ex. 16 pt à corps 9)
         // n'est pas un espace entre mots : on ne le comble pas, sinon « 2388239 »,
         // « 12/02 » et « 12/02 » deviennent une seule ligne et se déforment à l'édition.
-        (it.width <= Math.max(6, cur.fontSize * 1.05) ||
+        (it.width <= Math.max(6, cur.fontSize * 1.5) ||
           // Un montant « 2147, » + « 48 € » séparé par un grand vide reste un seul montant.
           /\d[.,]$/.test(cur.text))
       ) {
         cur.bridgedSpace = {
           endX: it.x + it.width,
           width: it.width,
-          wide: it.width > Math.max(6, cur.fontSize * 1.05),
+          wide: it.width > Math.max(6, cur.fontSize * 1.5),
         };
       }
       if (cur && it.hasEOL) close();

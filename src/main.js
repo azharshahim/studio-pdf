@@ -4151,12 +4151,36 @@ function guessScanLineStyle(line) {
   }
   const pick = pickFontByWidth(measure, line.text, size, line.bbox.w, font ? [font] : candidates, bold);
   if (!pick) return { bold, font: 'Arimo', scale: 1, size };
-  return {
-    bold,
-    font: pick.font,
-    scale: U.clamp(pick.scale, 0.3, 3),
-    size: size * U.clamp(pick.scale, 0.3, 3),
-  };
+  const scale = U.clamp(pick.scale, 0.3, 3);
+  const result = { bold, font: pick.font, scale, size: size * scale };
+
+  // Texte espacé (« 2 1 4 7 , 4 8 € ») : adapter la taille à la LARGEUR gonflerait la
+  // police (effet « zoom » au clic). La taille vient de la hauteur de l'encre, et
+  // l'écart restant devient un espacement entre lettres.
+  try {
+    const inkPx = stats.inkBottom - stats.inkTop + 1;
+    const pxPerPt = (rect.height * ratioY) / Math.max(1, line.bbox.h);
+    const chars = [...String(line.text).trim()].length;
+    scanMeasureCtx.font = `${bold ? '700 ' : '400 '}100px ${U.cssFontFamily(pick.font)}`;
+    const m = scanMeasureCtx.measureText(line.text);
+    const inkAt100 = (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0);
+    if (inkPx >= 4 && pxPerPt > 0 && inkAt100 > 0 && chars > 2) {
+      const sizeH = U.clamp((100 * inkPx) / inkAt100 / pxPerPt, 4, 120);
+      const nat = measure(pick.font, bold, sizeH, line.text);
+      const gapPt = line.bbox.w - nat;
+      if (sizeH < result.size * 0.92 && gapPt > 0.03 * line.bbox.w) {
+        const cs = gapPt / (chars - 1);
+        if (cs <= sizeH * 0.6) {
+          result.size = sizeH;
+          result.scale = sizeH / size;
+          result.charSpacing = Math.round(cs * 100) / 100;
+        }
+      }
+    }
+  } catch {
+    /* mesure de hauteur indisponible : on garde l'ajustement par la largeur */
+  }
+  return result;
 }
 
 /** Distance entre deux couleurs « #rrggbb » (0 à ~441). */
@@ -4322,6 +4346,7 @@ function makeEditFromLine(line, pageNo) {
     bold: scanStyle ? scanStyle.bold : !!line.bold,
     italic: !!line.italic,
     underline: false,
+    ...(scanStyle?.charSpacing ? { charSpacing: scanStyle.charSpacing } : {}),
     align: line.align || 'left',
     lineHeight: 1.16,
     color: fg,
@@ -4392,6 +4417,7 @@ function makeEditFromParagraph(unit, pageNo) {
     bold,
     italic,
     underline: false,
+    ...(scanStyle?.charSpacing && unit.lines.length === 1 ? { charSpacing: scanStyle.charSpacing } : {}),
     align,
     ...(unit.firstIndent > 0 && finalX === unit.bbox.x ? { indent: unit.firstIndent } : {}),
     lineHeight: unit.lineHeight || 1.16,

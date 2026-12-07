@@ -14,6 +14,7 @@ const PDF_OPTS = {
   cMapPacked: true,
   standardFontDataUrl: assetUrl('pdfjs/standard_fonts/'),
   wasmUrl: assetUrl('pdfjs/wasm/'),
+  fontExtraProperties: true, // garde le vrai nom de la police (Times, Calibri…) pour retrouver la même
 };
 
 function mapFontFamily(family = '') {
@@ -24,7 +25,7 @@ function mapFontFamily(family = '') {
 }
 
 /** Devine famille / graisse / style depuis le nom réel de la police. */
-export function fontTraits(font) {
+export function fontTraits(font, cssFamily = '') {
   const name = String(font?.name || '');
   const lower = name.toLowerCase();
   const bold =
@@ -36,7 +37,13 @@ export function fontTraits(font) {
       ? font.italic
       : /italic|oblique/.test(lower);
   // Indications de pdf.js quand le nom ne dit rien (« g_d0_f1 ») : police à empattements ou à chasse fixe.
-  const hint = font?.isMonospace ? 'Courier' : font?.isSerifFont ? 'Times' : 'Helvetica';
+  const css = String(cssFamily).toLowerCase();
+  const hint =
+    font?.isMonospace || css.includes('mono')
+      ? 'Courier'
+      : font?.isSerifFont || (css.includes('serif') && !css.includes('sans'))
+        ? 'Times'
+        : 'Helvetica';
   const { family } = resolveFontFamily(name, matchCatalogByName, hint);
   return { family, bold, italic, name };
 }
@@ -309,7 +316,7 @@ export class PdfEngine {
     for (const id of ids) {
       try {
         const font = page.commonObjs?.get(id);
-        if (font) fontMap[id] = fontTraits(font);
+        if (font) fontMap[id] = fontTraits(font, tc.styles?.[id]?.fontFamily);
       } catch {
         /* police pas encore chargée */
       }

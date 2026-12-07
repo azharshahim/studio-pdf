@@ -781,7 +781,13 @@ function currentEditGranularity() {
   if (state.editGranularity === 'paragraph' || state.editGranularity === 'line') {
     return state.editGranularity;
   }
-  return isMobile() ? 'line' : 'paragraph';
+  try {
+    const saved = localStorage.getItem('pdfstudio.editUnit');
+    if (saved === 'line' || saved === 'paragraph') return saved;
+  } catch {
+    /* préférence absente */
+  }
+  return 'paragraph'; // comme Adobe : on modifie le paragraphe entier, sur téléphone aussi
 }
 
 function syncGranularityUi() {
@@ -810,6 +816,11 @@ function setEditGranularity(next) {
   if (next !== 'paragraph' && next !== 'line') return;
   if (state.active) closeActive();
   state.editGranularity = next;
+  try {
+    localStorage.setItem('pdfstudio.editUnit', next);
+  } catch {
+    /* préférence non conservée */
+  }
   syncGranularityUi();
   renderOverlay();
 }

@@ -16,7 +16,8 @@ async function gotoApp(page) {
   await page.addInitScript(() => {
     try {
       localStorage.setItem('pdf-studio-onboarded', '1');
-      localStorage.setItem('pdfstudio.keyboardDefer', '0'); // ces tests visent le curseur au point touché
+      localStorage.setItem('pdfstudio.keyboardDefer', '0');
+      localStorage.setItem('pdfstudio.editUnit', 'line'); // ces tests visent le curseur au point touché
     } catch {
       /* stockage indisponible */
     }

@@ -534,21 +534,16 @@ export function createInlineEditor({
     const centerY = view.top + usableH / 2;
     const centerX = view.left + view.width / 2;
 
-    const contentLeft = scroller.scrollLeft + (rect.left - view.left);
+    // Comme Adobe : la page ne bouge pas quand on touche un texte. On ne fait défiler
+    // qu'en hauteur, et seulement si le bloc est caché (par le clavier, par exemple).
+    const fullyVisible = rect.top >= view.top + margin && rect.bottom <= view.top + usableH - margin;
+    if (fullyVisible) return;
     const contentTop = scroller.scrollTop + (rect.top - view.top);
-    let left;
-    if (rect.width <= view.width - margin * 2) {
-      left = contentLeft + rect.width / 2 - view.width / 2;
-    } else {
-      left = contentLeft - margin;
-    }
-    const top = contentTop + rect.height / 2 - usableH / 2;
-    const targetLeft = Math.max(0, left);
+    const tall = rect.height > usableH - margin * 2;
+    const top = tall ? contentTop - margin : contentTop + rect.height / 2 - usableH / 2;
     const targetTop = Math.max(0, top);
-    if (Math.abs(targetLeft - scroller.scrollLeft) < 2 && Math.abs(targetTop - scroller.scrollTop) < 2) return;
-    // « auto » plutôt que « smooth » : les appels successifs (ouverture, puis
-    // apparition du clavier) calculent depuis une position stable.
-    scroller.scrollTo({ left: targetLeft, top: targetTop, behavior: 'auto' });
+    if (Math.abs(targetTop - scroller.scrollTop) < 2) return;
+    scroller.scrollTo({ left: scroller.scrollLeft, top: targetTop, behavior: 'auto' });
   }
 
   /**
@@ -660,10 +655,7 @@ export function createInlineEditor({
     // s'ouvre, ce qui annulerait le point touché.
     // Téléphone : on choisit d'abord l'emplacement (la boîte apparaît), le clavier ne s'ouvre
     // qu'au toucher dans la boîte.
-    if (deferKeyboard) {
-      requestAnimationFrame(() => scrollIntoView());
-      return;
-    }
+    if (deferKeyboard) return;
     requestAnimationFrame(() => {
       textEl.focus({ preventScroll: true });
       placeCaret(hasCaret ? { offset: caret.offset, word: !!caret.word } : { selectAll: false, atEnd: true });

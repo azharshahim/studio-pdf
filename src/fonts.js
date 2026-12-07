@@ -209,7 +209,12 @@ export function catalogFile(id, bold, italic) {
  */
 export function matchCatalogByName(name = '') {
   const clean = String(name).replace(/^[A-Z]{6}\+/, '');
-  for (const c of CATALOG) if (c.aliases.test(clean)) return c.id;
+  const wantsMono = /mono|courier|typewriter/i.test(clean);
+  for (const c of CATALOG) {
+    // « DejaVu Sans Mono » ne doit pas tomber sur « DejaVu Sans » : une chasse fixe reste une chasse fixe.
+    if (wantsMono && c.group !== 'mono' && !c.local && !/mono/i.test(c.id)) continue;
+    if (c.aliases.test(clean)) return c.id;
+  }
   return null;
 }
 

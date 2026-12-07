@@ -54,9 +54,10 @@ test.describe('Signature numérique certifiée (PAdES) dans Remplir et signer', 
     // 1. Vérifie que « Signer avec un certificat » apparaît bien dans « Remplir et signer »
     await expect(page.locator('#docDock [data-dock="fillsign"]')).toBeVisible({ timeout: 20_000 });
     await page.locator('#docDock [data-dock="fillsign"]').click();
-    const certBtn = page.locator('#docDock [data-dock="certsign"]');
-    await expect(certBtn).toBeVisible();
-    await page.locator('#docDock [data-dock="done"]').click();
+    // La signature par certificat n'est plus dans la barre : elle s'ouvre depuis la feuille « Signature ».
+    await expect(page.locator('#fsBar [data-fs="sign"]')).toBeVisible();
+    await expect(page.locator('[data-dock="certsign"]')).toHaveCount(0);
+    await page.locator('#fsTop .fs-done').click();
 
     // 2. Effectue une modification de texte avant la signature finale
     await expect(page.locator('#docDock [data-dock="edit"]')).toBeVisible();

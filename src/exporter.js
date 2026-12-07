@@ -1147,7 +1147,11 @@ export async function drawObjects(pdfDoc, pages, objects) {
       });
     } else if (obj.type === 'check') {
       const size = Math.max(6, Math.min(w, h));
-      if (obj.mark === 'cross') {
+      if (obj.mark === 'dot') {
+        page.drawCircle({ x: x + w / 2, y: y + h / 2, size: size * 0.25, color });
+      } else if (obj.mark === 'line') {
+        page.drawLine({ start: { x, y: y + h / 2 }, end: { x: x + w, y: y + h / 2 }, color, thickness: Math.max(1, size * 0.1) });
+      } else if (obj.mark === 'cross') {
         page.drawLine({ start: { x, y }, end: { x: x + size, y: y + size }, color, thickness: Math.max(1, size * 0.12) });
         page.drawLine({ start: { x, y: y + size }, end: { x: x + size, y }, color, thickness: Math.max(1, size * 0.12) });
       } else {

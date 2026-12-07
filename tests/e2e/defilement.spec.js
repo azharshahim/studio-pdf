@@ -99,7 +99,7 @@ test.describe('Défilement continu en lecture', () => {
     await page.locator('#docDock [data-dock=fillsign]').tap();
     expect(await page.evaluate(() => window.__pdfStudio.isContinuousRead())).toBe(false);
     await expect(page.locator('#readStack')).toBeHidden();
-    await page.locator('#docDock [data-dock=done]').tap();
+    await page.locator('#fsTop .fs-done').tap();
     expect(await page.evaluate(() => window.__pdfStudio.isContinuousRead())).toBe(true);
     await expect(page.locator('#readStack')).toBeVisible();
 

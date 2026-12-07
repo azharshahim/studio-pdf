@@ -32,16 +32,19 @@ test.describe('Barre d’outils du document', () => {
     }
   });
 
-  test('pendant la modification, Signer ouvre la feuille de signature en un seul appui', async ({ page }) => {
+  test('pendant la modification, seule la barre de mise en forme reste ; ✓ rend les outils, dont Signer', async ({ page }) => {
     await openDemo(page);
     await page.locator('.line-block').nth(2).tap();
     await page.waitForTimeout(600);
     await expect(page.locator('body')).toHaveClass(/editing/);
+    await expect(page.locator('#docDock')).toBeHidden();
+    await expect(page.locator('#formatbar, .formatbar').first()).toBeVisible();
+    await page.locator('#editDone').tap();
+    await page.waitForTimeout(400);
     expect(await inViewport(page, '#docDock [data-dock=sign]')).toBe(true);
     await page.locator('#docDock [data-dock=sign]').tap();
     await expect(page.locator('#sheet')).toBeVisible();
     await expect(page.locator('#sheetTitle')).toContainText('signer');
-    await expect(page.locator('body')).not.toHaveClass(/editing/);
   });
 
   test('Tampon, Surligner et Texte sont lançables depuis la barre', async ({ page }) => {

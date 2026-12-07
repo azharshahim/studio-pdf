@@ -4502,7 +4502,7 @@ function focusLineInView(line) {
   const top = scroller.scrollTop + (stage.top - view.top) + rect.top;
   const usableH = Math.max(
     120,
-    view.height - keyboardInset() - (document.body.classList.contains('editing') || document.body.classList.contains('editing-wide') ? 78 : 12)
+    view.height - keyboardInset() - (document.body.classList.contains('editing') || document.body.classList.contains('editing-wide') ? 64 : 12)
   );
   const margin = 14;
   // Ligne déjà entièrement visible : on ne fait pas défiler (l'écran reste intact).

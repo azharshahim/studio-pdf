@@ -1741,7 +1741,8 @@ function dockAction(id) {
       openPhotosTool();
       break;
     case 'text':
-      startAddText();
+      if (state.addMode && state.stickyText) cancelAddMode();
+      else startAddText();
       break;
     case 'comment':
       openAnnotate();
@@ -4597,6 +4598,12 @@ function closeActive({ restore = true } = {}) {
   updateHistoryButtons();
   scheduleAutosave();
   if (restore) restoreEditView(a.viewToken);
+  // Mode texte « collant » : on repart prêt à placer le texte suivant.
+  if (a.isNew && state.stickyText && !state.addMode) {
+    state.addMode = true;
+    els.stage.classList.add('placing');
+    updateHint();
+  }
 }
 
 function deleteActiveEdit() {
@@ -4656,13 +4663,15 @@ function duplicateActiveEdit() {
 function startAddText() {
   if (!state.engine) return;
   closeActive();
+  state.stickyText = true; // un seul appui sur « Texte » : on peut écrire à plusieurs endroits
   state.addMode = true;
   els.stage.classList.add('placing');
   updateHint();
   toast(t('msg.tapToPlace'), 'info', { duration: 3000 });
 }
 
-function cancelAddMode() {
+function cancelAddMode(keepSticky = false) {
+  if (!keepSticky) state.stickyText = false;
   state.addMode = false;
   els.stage.classList.remove('placing');
   updateHint();
@@ -4696,7 +4705,7 @@ function placeTextAt(cssX, cssY) {
   const before = U.clone(state.edits);
   state.edits.push(edit);
   state.active = { edit, before, snapshot: { sig: editSignature(edit), data: U.clone(edit) }, isNew: true };
-  cancelAddMode();
+  cancelAddMode(true);
   renderOverlay();
   inline.open(edit, { isNew: true });
   showEditingUi();
@@ -5320,6 +5329,7 @@ function initDiagnostics() {
   });
   paintEngines();
   initAiAssistant();
+  initBackNav();
   document.getElementById('aiFab')?.addEventListener('click', () => openAssistant());
   document.getElementById('homeAssistant')?.addEventListener('click', () => openAssistant());
   els.diagToggle?.addEventListener('change', () => setDiagnostics(els.diagToggle.checked));
@@ -6951,7 +6961,17 @@ function buildAnnoBar() {
      <button class="anno-btn" id="annoClear" type="button">${icon('trash', 19)}<span>${t('anno.clear')}</span></button>
      <button class="anno-btn" id="annoDone" type="button">${icon('check', 19)}<span>${t('common.done')}</span></button>`;
   els.annoTools.querySelectorAll('[data-anno-tool]').forEach((btn) => {
-    btn.addEventListener('click', () => activateAnnoTool(btn.dataset.annoTool));
+    btn.addEventListener('click', () => {
+      // Un second appui sur l'outil actif le désactive : on peut alors sélectionner et supprimer un objet.
+      if (btn.classList.contains('active') && btn.dataset.annoTool !== 'eraser') {
+        markup.setTool(null);
+        els.annoTools.querySelectorAll('.anno-btn').forEach((b) => b.classList.remove('active'));
+        if (els.annoSub) els.annoSub.hidden = true;
+        updateHint();
+        return;
+      }
+      activateAnnoTool(btn.dataset.annoTool);
+    });
   });
   els.annoTools.querySelectorAll('[data-anno-insert]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -8321,7 +8341,13 @@ const fillSignBar = createFillSignBar({
     dot: () => insertMark('dot'),
     line: () => insertMark('line'),
     sign: () => openSignTool(),
-    done: () => setFillSign(false),
+    done: () => {
+      if (document.body.classList.contains('annotating')) closeAnnotate();
+      else setFillSign(false);
+    },
+    undo: () => undoEdits(),
+    textActive: () => !!(state.addMode && state.stickyText),
+    stopText: () => cancelAddMode(),
   },
 });
 
@@ -8376,6 +8402,57 @@ async function openAssistant(task = '') {
       assistantChat.open(task);
     })
   );
+}
+
+/** Bouton « retour » du téléphone : ferme d'abord ce qui est ouvert, ne quitte l'appli qu'à l'accueil. */
+function handleBack() {
+  const body = document.body;
+  if (isSheetOpen()) {
+    closeSheet();
+    return true;
+  }
+  if (state.active) {
+    closeActive();
+    return true;
+  }
+  if (state.addMode) {
+    cancelAddMode();
+    return true;
+  }
+  if (body.classList.contains('annotating')) {
+    closeAnnotate();
+    return true;
+  }
+  if (body.classList.contains('fillsign')) {
+    setFillSign(false);
+    return true;
+  }
+  const route = body.dataset.route;
+  if (route === 'doc' && state.engine && !isReading()) {
+    setReadMode(true);
+    return true;
+  }
+  if (route && route !== 'home') {
+    routeTo('home');
+    return true;
+  }
+  return false;
+}
+
+function initBackNav() {
+  try {
+    history.replaceState({ ps: 'root' }, '');
+    history.pushState({ ps: 'app' }, '');
+  } catch {
+    return;
+  }
+  window.addEventListener('popstate', () => {
+    if (handleBack()) {
+      history.pushState({ ps: 'app' }, '');
+      return;
+    }
+    history.back(); // rien à fermer : on quitte
+  });
 }
 
 function initAiAssistant() {

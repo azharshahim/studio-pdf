@@ -20,7 +20,8 @@ export function createFillSignBar({ t, icon, markup, getScale, tools }) {
   bar.innerHTML = BTNS.map(
     ([id, ic, key]) => `<button type="button" class="fs-btn" data-fs="${id}" aria-label="${t(key)}" title="${t(key)}">${icon(ic, 26)}</button>`
   ).join('');
-  top.innerHTML = `<button type="button" class="fs-done" data-fs="done">${icon('check', 18)}<span>${t('dock.done')}</span></button>
+  top.innerHTML = `<div class="fs-left"><button type="button" class="fs-done" data-fs="done">${icon('check', 18)}<span>${t('dock.done')}</span></button>
+    <button type="button" class="fs-undo" data-fs="undo" aria-label="${t('common.undo')}">${icon('undo', 22)}</button></div>
     <div class="fs-obj" id="fsObj" hidden>
       <button type="button" data-fs-obj="minus" aria-label="${t('fs.smaller')}">${icon('minus', 22)}</button>
       <button type="button" data-fs-obj="plus" aria-label="${t('fs.bigger')}">${icon('plus', 22)}</button>
@@ -61,18 +62,31 @@ export function createFillSignBar({ t, icon, markup, getScale, tools }) {
     if (!b) return;
     const id = b.dataset.fs;
     markup.setTool(null);
+    if (id === 'text') {
+      // Un seul appui : on écrit à plusieurs endroits ; un second appui arrête.
+      if (tools.textActive()) {
+        tools.stopText();
+        setActive(null);
+      } else {
+        tools.text();
+        setActive('text');
+      }
+      return;
+    }
+    tools.stopText();
     if (id === 'rect') {
       markup.setColor('#111827');
       markup.setTool('rect');
       setActive('rect');
       return;
     }
-    setActive(id === 'text' ? 'text' : null);
+    setActive(null);
     tools[id]?.();
     sync();
   });
   top.addEventListener('click', (e) => {
     if (e.target.closest('.fs-done')) return tools.done();
+    if (e.target.closest('.fs-undo')) return tools.undo();
     const b = e.target.closest('[data-fs-obj]');
     if (!b) return;
     const act = b.dataset.fsObj;
@@ -91,10 +105,11 @@ export function createFillSignBar({ t, icon, markup, getScale, tools }) {
     const o = selected();
     const key = o ? o.id : '';
     objBar.hidden = !o;
+    setActive(tools.textActive() ? 'text' : bar.querySelector('.fs-btn.active')?.dataset.fs === 'rect' ? 'rect' : null);
     if (key !== last) last = key;
   }
   setInterval(() => {
-    if (document.body.classList.contains('fillsign')) sync();
+    if (document.body.classList.contains('fillsign') || document.body.classList.contains('annotating')) sync();
   }, 250);
 
   /* Loupe : pendant le déplacement d'un objet, agrandit la page sous le doigt. */

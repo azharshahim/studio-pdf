@@ -634,7 +634,7 @@ export function createInlineEditor({
 
   /* ──────────────────────────── Cycle de vie ──────────────────────────── */
 
-  function open(nextEdit, { isNew: fresh = false, caret = null } = {}) {
+  function open(nextEdit, { isNew: fresh = false, caret = null, deferKeyboard = false } = {}) {
     if (!nextEdit) return;
     close();
     if (!shell) build();
@@ -658,6 +658,12 @@ export function createInlineEditor({
     // Le curseur est posé après le focus (rAF), puis re-posé une fois à 50 ms :
     // certains navigateurs mobiles replacent le caret à 0 quand le clavier
     // s'ouvre, ce qui annulerait le point touché.
+    // Téléphone : on choisit d'abord l'emplacement (la boîte apparaît), le clavier ne s'ouvre
+    // qu'au toucher dans la boîte.
+    if (deferKeyboard) {
+      requestAnimationFrame(() => scrollIntoView());
+      return;
+    }
     requestAnimationFrame(() => {
       textEl.focus({ preventScroll: true });
       placeCaret(hasCaret ? { offset: caret.offset, word: !!caret.word } : { selectAll: false, atEnd: true });

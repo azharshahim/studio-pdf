@@ -113,9 +113,18 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
         Math.abs(it.baseline - cur.baseline) <= Math.max(1.4, cur.fontSize * 0.42) &&
         it.x - cur.endX <= Math.max(3, cur.fontSize * 0.35) &&
         it.width > 0 &&
-        it.width <= cur.fontSize * 3.2
+        // Un « espace » large entre deux cellules d'un tableau (ex. 16 pt à corps 9)
+        // n'est pas un espace entre mots : on ne le comble pas, sinon « 2388239 »,
+        // « 12/02 » et « 12/02 » deviennent une seule ligne et se déforment à l'édition.
+        (it.width <= Math.max(6, cur.fontSize * 1.05) ||
+          // Un montant « 2147, » + « 48 € » séparé par un grand vide reste un seul montant.
+          /\d[.,]$/.test(cur.text))
       ) {
-        cur.bridgedSpace = { endX: it.x + it.width, width: it.width };
+        cur.bridgedSpace = {
+          endX: it.x + it.width,
+          width: it.width,
+          wide: it.width > Math.max(6, cur.fontSize * 1.05),
+        };
       }
       if (cur && it.hasEOL) close();
       continue;
@@ -138,6 +147,7 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       !!cur?.bridgedSpace &&
       !styleChange &&
       !sizeChange &&
+      (!cur.bridgedSpace.wide || /^\d/.test(it.str)) &&
       Math.abs(it.baseline - cur.baseline) <= tol &&
       Math.abs(it.x - cur.bridgedSpace.endX) <= Math.max(3, it.fontSize * 0.35);
     const amountCont =
@@ -181,7 +191,10 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       }
       cur.bridgedSpace = null;
       const needSpace =
-        gap > Math.max(0.7, it.fontSize * 0.13) && !/\s$/.test(cur.text) && !/^\s/.test(it.str);
+        gap > Math.max(0.7, it.fontSize * 0.13) &&
+        !/\s$/.test(cur.text) &&
+        !/^\s/.test(it.str) &&
+        !(/\d[.,]$/.test(cur.text) && /^\d/.test(it.str));
       // Police à chasse fixe : les colonnes alignées par espaces gardent leur nombre d'espaces.
       const mono = /courier|mono|consolas|menlo|typewriter/i.test(`${it.fontFamily} ${it.traitsFamily}`);
       const pad = needSpace ? (mono ? ' '.repeat(Math.max(1, Math.round(gap / (it.fontSize * 0.6)))) : ' ') : '';

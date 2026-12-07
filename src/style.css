@@ -4692,14 +4692,14 @@ body.editing .docdock {
   display: inline-flex;
 }
 
-/* Retour : visible sur téléphone seulement */
+/* Retour : visible dès qu'un document est ouvert (téléphone et ordinateur) */
 .back-btn {
   display: none;
 }
+body[data-route='doc'] .back-btn {
+  display: inline-flex;
+}
 @media (max-width: 900px) {
-  body[data-route='doc'] .back-btn {
-    display: inline-flex;
-  }
   /* Partager remplace Télécharger ; le téléchargement est dans le menu ⋮. */
   #btnExport {
     display: none;

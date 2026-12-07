@@ -1344,5 +1344,17 @@
    "i": "dejavu-sans-i.woff2",
    "bi": "dejavu-sans-bi.woff2"
   }
+ },
+ {
+  "id": "DejaVu Sans Mono",
+  "label": "DejaVu Sans Mono (chasse fixe)",
+  "group": "mono",
+  "slug": "dejavu-sans-mono",
+  "files": {
+   "n": "dejavu-sans-mono-n.woff2",
+   "b": "dejavu-sans-mono-b.woff2",
+   "i": "dejavu-sans-mono-i.woff2",
+   "bi": "dejavu-sans-mono-bi.woff2"
+  }
  }
 ]

@@ -4568,6 +4568,8 @@ async function selectLine(lineId) {
   const before = U.clone(state.edits);
   const edit = isPara ? makeEditFromParagraph(unit, pageNo) : makeEditFromLine(line, pageNo);
   state.edits.push(edit);
+  // La police d'origine (ex. DejaVu Sans Mono) se charge à ce moment-là, pas avant : le texte s'affiche avec dès qu'elle arrive.
+  if (edit.font) ensureCatalogFont(edit.font).catch(() => {});
   state.active = {
     edit,
     before,

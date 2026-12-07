@@ -100,7 +100,7 @@ test.describe('Changement de page au défilement hors lecture (bindPageFlip)', (
     await expect.poll(() => page.evaluate(() => window.__pdfStudio.state.pageIndex)).toBe(1);
 
     // 4. Mode Annoter : retour lecture puis ouverture d’Annoter (depuis page 2, remonter vers page 1).
-    await page.locator('#docDock [data-dock=done]').tap();
+    await page.locator('#fsTop .fs-done').tap();
     await page.locator('#docDock [data-dock=highlight]').tap();
     expect(await page.evaluate(() => window.__pdfStudio.isContinuousRead())).toBe(false);
     await page.waitForTimeout(750);

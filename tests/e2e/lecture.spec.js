@@ -94,23 +94,24 @@ test.describe('Lecture seule et démarrage', () => {
     await page.locator('#fileInput').setInputFiles({ name: 'contrat.pdf', mimeType: 'application/pdf', buffer: await simplePdf() });
     const dock = page.locator('#docDock');
     await dock.locator('[data-dock=fillsign]').tap();
-    for (const id of ['text', 'sign', 'stamp', 'date', 'check', 'rename', 'done']) {
-      await expect(dock.locator(`[data-dock=${id}]`), id).toBeVisible();
+    for (const id of ['text', 'cross', 'check', 'dot', 'rect', 'line', 'sign']) {
+      await expect(page.locator(`#fsBar [data-fs=${id}]`), id).toBeVisible();
     }
-    await expect(dock.locator('[data-dock=highlight]')).toBeHidden();
-    await expect(dock.locator('[data-dock=ocr]')).toBeHidden();
+    await expect(page.locator('#fsTop .fs-done')).toBeVisible();
+    await expect(dock).toBeHidden();
 
-    await dock.locator('[data-dock=check]').tap();
+    await page.locator('#fsBar [data-fs=check]').tap();
     await expect.poll(() => page.evaluate(() => window.__pdfStudio.markup.objects.length)).toBe(1);
 
-    await dock.locator('[data-dock=rename]').tap();
+    await page.locator('#fsTop .fs-done').tap();
+    await page.locator('#btnDocMenu').tap();
+    await page.locator('[data-doc-menu=rename]').tap();
     await page.locator('#renameInput').fill('Contrat signé');
     await page.locator('#renameOk').tap();
     await expect.poll(() => page.evaluate(() => window.__pdfStudio.state.fileName)).toBe('Contrat signé.pdf');
 
-    await dock.locator('[data-dock=done]').tap();
     await expect(dock.locator('[data-dock=fillsign]')).toBeVisible();
-    await expect(dock.locator('[data-dock=check]')).toBeHidden();
+    await expect(page.locator('#fsBar')).toBeHidden();
   });
 
   test('rechercher puis remplacer : le texte change, la police et la taille restent', async ({ page }) => {

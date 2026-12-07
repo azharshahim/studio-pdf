@@ -236,7 +236,7 @@ export function signatureSheetHtml() {
         .map(
           (s) => `<button class="sig-item" data-sig-use="${s.id}" type="button">
             <img src="${s.src}" alt="" />
-            <span class="sig-del" data-sig-del="${s.id}" role="button" aria-label="${t('sign.delete')}">${icon('x', 13)}</span>
+            <span class="sig-del" data-sig-del="${s.id}" role="button" aria-label="${t('sign.delete')}">${icon('trash', 14)}</span>
           </button>`,
         )
         .join('')}</div>`

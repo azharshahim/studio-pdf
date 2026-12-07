@@ -183,7 +183,11 @@ export function createMarkup({
       )}px;padding:${Math.max(1, fs * 0.14)}px ${Math.max(2, fs * 0.36)}px">${o.text || ''}</span>`;
     } else if (o.type === 'check') {
       el.innerHTML =
-        o.mark === 'cross'
+        o.mark === 'dot'
+          ? `<svg viewBox="0 0 24 24" width="100%" height="100%"><circle cx="12" cy="12" r="6" fill="${o.color}"/></svg>`
+          : o.mark === 'line'
+          ? `<svg viewBox="0 0 24 24" width="100%" height="100%" preserveAspectRatio="none"><path d="M0 12h24" stroke="${o.color}" stroke-width="2.4" stroke-linecap="butt" vector-effect="non-scaling-stroke" fill="none"/></svg>`
+          : o.mark === 'cross'
           ? `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="${o.color}" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`
           : `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="${o.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L20 6.5"/></svg>`;
     } else if (o.type === 'date') {

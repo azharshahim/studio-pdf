@@ -52,6 +52,7 @@ test.describe('Assistant IA (sans clé)', () => {
     await page.goto('/?open=home', { waitUntil: 'domcontentloaded' });
     await page.locator('#fileInput').setInputFiles({ name: 'facture.pdf', mimeType: 'application/pdf', buffer: await pdf() });
     await expect(page.locator('#docDock [data-dock=edit]')).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(2000); // laisse la sauvegarde locale se terminer
     await page.goto('/?open=home', { waitUntil: 'domcontentloaded' });
     await page.locator('#homeAssistant').click();
     await page.locator('[data-as-doc]').first().click();

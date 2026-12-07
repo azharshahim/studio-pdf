@@ -40,6 +40,7 @@ import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromTokens, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
 import { groupOcrWords } from './ocrGrouping.js';
 import { createDocToolsUi } from './docToolsUi.js';
+import { createFillSignBar } from './fillSignBar.js';
 import { createAssistantChat } from './assistantChat.js';
 import { createAiAssistantUi } from './aiAssistantUi.js';
 import { getAiSettings, isAiReady } from './aiAssistant.js';
@@ -1177,7 +1178,7 @@ async function renderContinuous(token) {
   const gutter = narrow ? 16 : 56;
   const availW = Math.max(280, els.canvasScroll.clientWidth - gutter);
   const availH = Math.max(240, els.canvasScroll.clientHeight - gutter);
-  const readBoost = 1.25;
+  const readBoost = narrow ? 1 : 1.25; // téléphone : la page entre en largeur, comme Adobe
   let scale =
     state.zoom == null
       ? narrow
@@ -1341,7 +1342,7 @@ async function renderCurrent() {
   const gutter = narrow ? 16 : 56;
   const availW = Math.max(280, els.canvasScroll.clientWidth - gutter);
   const availH = Math.max(240, els.canvasScroll.clientHeight - gutter);
-  const readBoost = isReading() ? 1.25 : 1;
+  const readBoost = isReading() && !narrow ? 1.25 : 1;
   let scale =
     state.zoom == null
       ? narrow
@@ -7814,16 +7815,17 @@ function openImageTool(capture = false) {
 function insertMark(symbol) {
   const scale = state.scale || 1;
   const size = Math.max(14, 28 / scale);
+  const wide = symbol === 'line';
   const center = viewCenterPdf();
   const { dx, dy } = cascadeOffset();
   const obj = markup.add({
     type: 'check',
     mark: symbol,
-    color: symbol === 'cross' ? '#dc2626' : '#059669',
+    color: symbol === 'cross' ? '#dc2626' : symbol === 'check' ? '#059669' : '#111827',
     bbox: freeSpot({
-      x: center.x - size / 2 + dx,
+      x: center.x - (wide ? size * 1.5 : size / 2) + dx,
       y: center.y - size / 2 - dy,
-      w: size,
+      w: wide ? size * 3 : size,
       h: size,
     }),
   });
@@ -8305,6 +8307,22 @@ const aiUi = createAiAssistantUi({
   getPageText: (n) => getPageText(n),
   renderFormPanel: () => renderFormPanel(),
   onChange: refreshAiButton,
+});
+
+const fillSignBar = createFillSignBar({
+  t,
+  icon,
+  markup,
+  getScale: () => state.scale || 1,
+  tools: {
+    text: () => startAddText(),
+    cross: () => insertMark('cross'),
+    check: () => insertMark('check'),
+    dot: () => insertMark('dot'),
+    line: () => insertMark('line'),
+    sign: () => openSignTool(),
+    done: () => setFillSign(false),
+  },
 });
 
 const assistantChat = createAssistantChat({

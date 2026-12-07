@@ -127,7 +127,11 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
     const styleChange =
       !!cur &&
       cur.fontId !== it.fontId &&
-      (!cur.traitsKnown || !it.traitsKnown || cur.bold !== it.bold || cur.italic !== it.italic) &&
+      (!cur.traitsKnown ||
+        !it.traitsKnown ||
+        cur.bold !== it.bold ||
+        cur.italic !== it.italic ||
+        (!!cur.traitsFamily && !!it.traitsFamily && cur.traitsFamily !== it.traitsFamily)) &&
       it.str.trim().length > 0;
     const sizeChange = !!cur && Math.max(cur.fontSize, it.fontSize) / Math.max(0.1, Math.min(cur.fontSize, it.fontSize)) > 1.18;
     const bridged =

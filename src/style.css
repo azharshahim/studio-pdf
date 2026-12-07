@@ -4569,8 +4569,12 @@ body.annotating .docdock,
 body.form-open .docdock {
   display: none;
 }
-/* Pendant la modification d'un texte : version compacte, au-dessus de la barre de mise en forme. */
+/* Pendant la modification d'un texte : seule la barre de mise en forme reste en bas (la page garde sa place) ;
+   les outils reviennent avec la coche ✓ de la barre du haut. */
 body.editing .docdock {
+  display: none;
+}
+body.editing .docdock.dock-compact-legacy {
   display: flex;
   position: fixed;
   left: 50%;

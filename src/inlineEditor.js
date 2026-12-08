@@ -17,6 +17,7 @@
 
 import * as U from './utils.js';
 import { isSamsungUserAgent, wordBoundsAt } from './caretPoint.js';
+import { charStyles } from './styleRuns.js';
 
 /** Familles CSS correspondant aux polices proposées à l'édition. */
 export function cssFontFamilyFor(font) {
@@ -213,6 +214,49 @@ export function createInlineEditor({
     }
   }
 
+  /**
+   * Pendant la frappe, le navigateur insère le caractère dans le <span> où se trouve le curseur,
+   * alors que le modèle (updateRunsForText) applique sa propre règle d'héritage. Si le style d'un
+   * caractère du DOM (couleur, gras, italique) diffère visiblement de celui du modèle, on redessine :
+   * l'écran montre ce que l'export fera. La découpe en <span> n'est pas comparée (elle varie sans effet).
+   */
+  function reconcileRunStyles() {
+    if (!textEl || !edit || textEl.tagName === 'TEXTAREA' || composing) return;
+    const runs = Array.isArray(edit.runs) ? edit.runs : null;
+    if (!runs || runs.length < 2) return;
+    const spans = [...textEl.querySelectorAll('span.run')];
+    if (!spans.length) return;
+    const rgbOf = (css) => {
+      const m = String(css).match(/\d+/g);
+      return m && m.length >= 3 ? m.slice(0, 3).map(Number) : null;
+    };
+    const hexRgb = (h) => {
+      const m = /^#?([0-9a-f]{6})$/i.exec(String(h || ''));
+      return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null;
+    };
+    // Écart de couleur visible (et non une simple nuance d'affichage du même noir ou gris).
+    const farColors = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 90;
+    const model = charStyles(runs);
+    let at = 0;
+    for (const span of spans) {
+      const len = span.textContent.length;
+      if (!len) continue;
+      const cs = getComputedStyle(span);
+      const bold = Number(cs.fontWeight) >= 600;
+      const italic = cs.fontStyle === 'italic';
+      const color = rgbOf(cs.color);
+      for (let i = 0; i < len; i++) {
+        const m = model[at + i];
+        if (!m) return; // texte et modèle ne se correspondent pas encore : on laisse faire
+        if (!!m.bold !== bold || !!m.italic !== italic || farColors(hexRgb(m.color), color)) {
+          rerenderText();
+          return;
+        }
+      }
+      at += len;
+    }
+  }
+
   function buildSurfaceListeners(el) {
     el.addEventListener('compositionstart', () => {
       composing = true;
@@ -224,6 +268,7 @@ export function createInlineEditor({
       if (!edit || !textEl) return;
       edit.text = normalizeInlineText(readText());
       onChange?.(edit);
+      reconcileRunStyles();
       scheduleRefresh();
       requestAnimationFrame(keepCaretVisible);
     });
@@ -253,6 +298,7 @@ export function createInlineEditor({
       lastCaret = after;
       lastLength = edit.text.length;
       onChange?.(edit);
+      reconcileRunStyles();
       if (!composing) requestAnimationFrame(keepCaretVisible);
     });
 

@@ -37,6 +37,7 @@ import { createMarkup, HIGHLIGHT_COLORS, STAMP_PRESETS } from './markup.js';
 import { computeEditZoom, centerAxis } from './zoomView.js';
 import { mergeNativeAndOcrLines } from './pageLines.js';
 import { buildEditFromLine, buildEditFromParagraph, editFirstIndent } from './editModel.js';
+import { planDifferential } from './editDiff.js';
 import { groupLinesIntoParagraphs, buildUnitFromGroup, wrapTextToWidth } from './paragraphs.js';
 import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
@@ -1994,7 +1995,25 @@ async function collectOcrPagesForExport({ includeOcr = true, cleanedPages = null
  * Elles sont figées à la dernière frappe, au zoom d'alors, parfois avant l'arrivée d'une police
  * chargée à la demande : on attend les polices, puis on mesure de nouveau.
  */
+/** Prépare l'édition différentielle (changement d'un ou deux mots d'une ligne de scan). */
+function planDifferentialEdits() {
+  for (const e of state.edits) {
+    if (!e || e.kind !== 'edit') continue;
+    if (!e.origWords) {
+      delete e.diff;
+      continue;
+    }
+    const d = planDifferential(e, (txt, ed) => {
+      measureCtx.font = `${ed.italic ? 'italic ' : ''}${ed.bold ? '700 ' : ''}${ed.size}px ${U.cssFontFamily(ed.font)}`;
+      return measureCtx.measureText(txt).width;
+    });
+    if (d) e.diff = d;
+    else delete e.diff;
+  }
+}
+
 async function refreshWrappedLinesForExport() {
+  planDifferentialEdits();
   const wrapEdits = state.edits.filter((e) => e && e.wrap);
   if (!wrapEdits.length) return;
   const fonts = new Set(wrapEdits.map((e) => e.font).filter(Boolean));

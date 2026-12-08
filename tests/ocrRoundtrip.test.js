@@ -46,7 +46,7 @@ describe('scan + couche OCR : aller-retour', () => {
     const scan = await makeScan();
     const first = await exportPdf({ sourceBytes: scan, edits: [], ocrPages });
 
-    const engine = new PdfEngine(first.bytes);
+    const engine = new PdfEngine(first.bytes.slice());
     await engine.load();
     const lines = await engine.extractLines(1);
     expect(lines.length).toBeGreaterThan(0);

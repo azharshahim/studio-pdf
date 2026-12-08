@@ -35,7 +35,7 @@ import * as U from './utils.js';
 import { initShell, routeTo, openSheet, closeSheet, isSheetOpen, isMobile, renderTools, showOnboarding } from './shell.js';
 import { createMarkup, HIGHLIGHT_COLORS, STAMP_PRESETS } from './markup.js';
 import { computeEditZoom, centerAxis } from './zoomView.js';
-import { groupLinesIntoParagraphs, buildUnitFromGroup, wrapTextToWidth } from './paragraphs.js';
+import { groupLinesIntoParagraphs, buildUnitFromGroup, wrapTextToWidth, paragraphMetrics } from './paragraphs.js';
 import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromTokens, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
 import { groupOcrWords } from './ocrGrouping.js';
@@ -4366,7 +4366,7 @@ function makeEditFromParagraph(unit, pageNo) {
   const rawSize = scanStyle
     ? Math.min(scanStyle.size || (unit.fontSize || 12) * scanStyle.scale, Math.max(4, firstLine.bbox.h * 1.5))
     : unit.fontSize || 12;
-  const size = U.clamp(Math.round(rawSize * 2) / 2, 4, 120);
+  const { size, lineHeight: pitchLineHeight } = paragraphMetrics(unit, { size: rawSize, scan: !!scanStyle });
   const bold = scanStyle ? scanStyle.bold : !!unit.bold;
   const italic = !!unit.italic;
   const align = unit.align || 'left';
@@ -4420,7 +4420,7 @@ function makeEditFromParagraph(unit, pageNo) {
     ...(scanStyle?.charSpacing && unit.lines.length === 1 ? { charSpacing: scanStyle.charSpacing } : {}),
     align,
     ...(unit.firstIndent > 0 && finalX === unit.bbox.x ? { indent: unit.firstIndent } : {}),
-    lineHeight: unit.lineHeight || 1.16,
+    lineHeight: pitchLineHeight,
     color: fg,
     bg,
     confidence: typeof unit.confidence === 'number' ? unit.confidence : undefined,

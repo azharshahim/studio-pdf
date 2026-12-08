@@ -315,6 +315,23 @@ function looksJustifiedTwoLines(group, ctx, { isOcr, fs, tol, minX }) {
   return densA > densB * (isOcr ? 1.05 : 1.02);
 }
 
+/**
+ * Taille et interligne d'un bloc paragraphe pour l'éditeur et l'export.
+ * - Texte natif : la taille d'origine est gardée (centièmes de point), sans arrondi à 0,5.
+ * - Scan : taille estimée, arrondie à 0,5 pt.
+ * - Dans les deux cas lineHeight = pas d'origine / taille finale, de sorte que
+ *   size × lineHeight (ce que dessine l'export) retombe sur le pas d'origine.
+ * @param {{fontSize?:number, linePitch?:number, lineHeight?:number}} unit
+ * @param {{size?:number, scan?:boolean}} [opts] size : taille de départ (sinon unit.fontSize)
+ */
+export function paragraphMetrics(unit, { size: rawSize, scan = false } = {}) {
+  const start = Number(rawSize) > 0 ? Number(rawSize) : Number(unit?.fontSize) || 12;
+  const size = clamp(scan ? Math.round(start * 2) / 2 : Math.round(start * 100) / 100, 4, 120);
+  const pitch = Number(unit?.linePitch) || 0;
+  const lineHeight = pitch > 0 ? clamp(Math.round((pitch / size) * 10000) / 10000, 0.95, 2.2) : unit?.lineHeight || 1.16;
+  return { size, lineHeight };
+}
+
 export function buildUnitFromGroup(group, ctx = null) {
   if (group.length === 1) {
     const l = group[0];
@@ -350,6 +367,9 @@ export function buildUnitFromGroup(group, ctx = null) {
   const medianSize = sizes[Math.floor(sizes.length / 2)];
   const avgStep = (lineBaseline(first) - lineBaseline(last)) / Math.max(1, group.length - 1);
   const lineHeight = clamp(Math.round((avgStep / medianSize) * 100) / 100, 0.95, 2.2);
+  // Pas réel en points : le rapport arrondi ci-dessus dérive dès que la taille affichée
+  // diffère de la taille médiane (arrondi à 0,5 pt, taille estimée d'un scan).
+  const linePitch = group.length > 1 && avgStep > 0 ? Math.round(avgStep * 1000) / 1000 : 0;
 
   // Rejoint les lignes du paragraphe avec un espace simple pour le reflux automatique.
   const text = group
@@ -385,6 +405,7 @@ export function buildUnitFromGroup(group, ctx = null) {
     align: detectParagraphAlign(group, ctx),
     baseline: lineBaseline(first),
     lineHeight,
+    linePitch,
     bbox: {
       x: minX,
       y: minY,

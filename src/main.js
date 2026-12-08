@@ -6743,6 +6743,9 @@ async function handleExportPdf(options = {}) {
         { duration: 3800 }
       );
     }
+    if (result.stats?.flattenedPages?.length) {
+      toast(t('msg.pageFlattened', { n: result.stats.flattenedPages.join(', ') }), 'warn', { duration: 7000 });
+    }
     closeExportMenu();
   } catch (err) {
     console.error(err);

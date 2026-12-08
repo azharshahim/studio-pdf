@@ -1983,8 +1983,22 @@ async function collectOcrPagesForExport({ includeOcr = true, cleanedPages = null
 }
 
 /** Génère le PDF courant (modifications, pages nettoyées, OCR, annotations) sans le télécharger. */
+/**
+ * Recalcule les coupures de ligne (wrappedLines) de tous les blocs à reflux avant un export.
+ * Elles sont figées à la dernière frappe, au zoom d'alors, parfois avant l'arrivée d'une police
+ * chargée à la demande : on attend les polices, puis on mesure de nouveau.
+ */
+async function refreshWrappedLinesForExport() {
+  const wrapEdits = state.edits.filter((e) => e && e.wrap);
+  if (!wrapEdits.length) return;
+  const fonts = new Set(wrapEdits.map((e) => e.font).filter(Boolean));
+  await Promise.all([...fonts].map((f) => ensureCatalogFont(f).catch(() => false)));
+  for (const e of wrapEdits) computeEditWrappedLines(e);
+}
+
 async function buildCurrentPdf() {
   closeActive();
+  await refreshWrappedLinesForExport();
   const { exportPdf } = await import('./exporter.js');
   const cleanedPages = hasCleanedPages() ? state.cleanedPages : null;
   const ocrPages = await collectOcrPagesForExport({ includeOcr: true, cleanedPages });
@@ -6699,6 +6713,7 @@ async function handleExportPdf(options = {}) {
     return;
   }
   closeActive();
+  if (includeEdits) await refreshWrappedLinesForExport();
   const edits = includeEdits ? state.edits : [];
   const cleanedPages = includeEdits && hasCleanedPages() ? state.cleanedPages : null;
   const ocrPages = await collectOcrPagesForExport({ includeOcr, cleanedPages });
@@ -7447,11 +7462,7 @@ function openSignTool() {
  */
 async function buildFinalExportBytesForSigning() {
   closeActive();
-  for (const e of state.edits) {
-    if (e.wrap && !Array.isArray(e.wrappedLines)) {
-      computeEditWrappedLines(e);
-    }
-  }
+  await refreshWrappedLinesForExport();
   const { exportPdf } = await import('./exporter.js');
   const cleanedPages = hasCleanedPages() ? state.cleanedPages : null;
   const ocrPages = await collectOcrPagesForExport({ includeOcr: true, cleanedPages });

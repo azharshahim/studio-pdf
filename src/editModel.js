@@ -163,6 +163,22 @@ export function applyOriginalStyles(edit, parts, env) {
   return edit;
 }
 
+/** Mots OCR avec boîtes {x,y,w,h} exactes, dans l'ordre du texte ; null sinon. */
+function exactWordBoxes(line) {
+  if (!Array.isArray(line.words) || !line.words.length) return null;
+  const text = String(line.text || '');
+  const n = (text.match(/\S+/g) || []).length;
+  const toks = lineWordTokens(line, 0, {});
+  if (toks.length !== n || toks.length !== line.words.length) return null;
+  const out = [];
+  for (const t of toks) {
+    const b = t.bbox;
+    if (!b || !(b.w > 0) || !(b.h > 0) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return null;
+    out.push({ start: t.start, end: t.end, bbox: { x: b.x, y: b.y, w: b.w, h: b.h } });
+  }
+  return out;
+}
+
 /**
  * Bloc modifiable d'une ligne d'origine.
  * @param {EditEnv} env
@@ -205,6 +221,12 @@ export function buildEditFromLine(line, pageNo, env) {
     fit: !!scanStyle,
     confidence: typeof line.confidence === 'number' ? line.confidence : undefined,
   };
+  // Boîtes exactes des mots d'origine (mots OCR) : permettent l'édition différentielle.
+  const exact = exactWordBoxes(line);
+  if (exact) {
+    edit.origWords = exact;
+    edit.origLineBBox = { ...line.bbox };
+  }
   return applyOriginalStyles(edit, [{ line: scanStyle && typeof line.bold !== 'boolean' ? { ...line, bold: scanStyle.bold } : line, offset: 0 }], env);
 }
 

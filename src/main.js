@@ -1,6 +1,6 @@
 import './polyfills.js';
 import './style.css';
-import { PdfEngine, pdfRectToViewportRect, fontTraits } from './pdfEngine.js';
+import { PdfEngine, pdfRectToViewportRect, fontTraits, migrateEditLineIds } from './pdfEngine.js';
 import { recognizeCanvas, recognizeLine, terminateOcr, getOcrEngine, setOcrEngine, withOcrEngine } from './ocrEngine.js';
 import { enhanceContrast, deskewCanvas } from './imagePrep.js';
 import {
@@ -735,6 +735,7 @@ function ensureLines(n) {
       state.engine.getPageSize(n).catch(() => null),
     ])
       .then(([lines, size]) => {
+        migrateEditLineIds(state.edits, n, lines);
         pd.rotated = (((Number(size?.rotation) || 0) % 360) + 360) % 360 !== 0;
         pd.lines = lines;
         pd.linesPromise = null;

@@ -48,6 +48,50 @@ export function fontTraits(font, cssFamily = '') {
   return { family, bold, italic, name };
 }
 
+/** Empreinte courte et déterministe (FNV-1a 32 bits, en base 36). */
+function stableHash(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Sessions enregistrées avant les identifiants stables : remplace les anciens lineId (rang,
+ * « p1-l12 ») par les identifiants actuels de la page. Idempotent.
+ * @returns {number} nombre de modifications migrées
+ */
+export function migrateEditLineIds(edits, pageNo, lines) {
+  const map = new Map();
+  const current = new Set();
+  for (const l of lines || []) {
+    current.add(l.id);
+    if (l.legacyId) map.set(l.legacyId, l.id);
+  }
+  const conv = (id) => (typeof id === 'string' && !current.has(id) && map.has(id) ? map.get(id) : id);
+  let changed = 0;
+  for (const e of edits || []) {
+    if (!e || e.page !== pageNo || e.kind !== 'edit') continue;
+    let touched = false;
+    const lineId = conv(e.lineId);
+    if (lineId !== e.lineId) {
+      e.lineId = lineId;
+      touched = true;
+    }
+    if (Array.isArray(e.lineIds)) {
+      const ids = e.lineIds.map(conv);
+      if (ids.some((id, i) => id !== e.lineIds[i])) {
+        e.lineIds = ids;
+        touched = true;
+      }
+    }
+    if (touched) changed++;
+  }
+  return changed;
+}
+
 /** Regroupe les fragments de texte de pdf.js en lignes éditables. */
 export function buildLines(items, styles, pageNo, fontMap = {}) {
   const raw = [];
@@ -79,12 +123,19 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
 
   const out = [];
   let cur = null;
+  const seenIds = new Map();
 
   const finalize = (line) => {
     const text = (line.mono ? line.text.replace(/\t/g, ' ') : line.text.replace(/\s+/g, ' ')).trim();
     if (!text) return;
+    // Identifiant stable : dérivé de la position et du texte, pas du rang. Ajouter ou retirer
+    // une ligne ailleurs ne décale plus les lineId des sessions enregistrées.
+    const baseId = `p${pageNo}-s${stableHash(`${Math.round(line.x)}|${Math.round(line.baseline)}|${text}`)}`;
+    const dup = seenIds.get(baseId) || 0;
+    seenIds.set(baseId, dup + 1);
     out.push({
-      id: `p${pageNo}-l${out.length}`,
+      id: dup ? `${baseId}-${dup + 1}` : baseId,
+      legacyId: `p${pageNo}-l${out.length}`,
       text,
       x: line.x,
       y: line.baseline,
@@ -217,6 +268,7 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
     const fontSize = Math.max(4, l.fontSize);
     return {
       id: l.id,
+      legacyId: l.legacyId,
       text: l.text,
       source: 'pdf',
       font: l.traitsFamily || mapFontFamily(l.fontFamily),

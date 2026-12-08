@@ -4653,7 +4653,9 @@ function closeActive({ restore = true } = {}) {
     // Annuler une modification non validée ne doit laisser aucune trace :
     // ni bloc superposé, ni entrée dans l'historique, ni compteur incrémenté.
     state.edits = state.edits.filter((x) => x.id !== a.edit.id);
-  } else if (!hasText && a.isNew) {
+  } else if (!hasText && a.isNew && a.edit.kind === 'add') {
+    // Un bloc ajouté et laissé vide ne sert à rien. Un bloc 'edit' vidé, lui, est
+    // la suppression du texte d'origine : on le garde (l'export retire l'original).
     state.edits = state.edits.filter((x) => x.id !== a.edit.id);
   } else if (changed) {
     pushTextHistory(a.before);
@@ -4681,11 +4683,20 @@ function deleteActiveEdit() {
   const a = state.active;
   if (!a) return;
   const removed = a.edit;
-  if (!a.isNew) {
+  // Texte d'origine : « supprimer » = vider le bloc, qui reste dans les modifications
+  // (sinon la ligne d'origine réapparaît). Seul un bloc ajouté disparaît vraiment.
+  const blank = removed.kind === 'edit';
+  if (!a.isNew || blank) {
     pushTextHistory(a.before);
     updateHistoryButtons();
   }
-  state.edits = state.edits.filter((x) => x.id !== removed.id);
+  if (blank) {
+    removed.text = '';
+    delete removed.runs;
+    delete removed.wrappedLines;
+  } else {
+    state.edits = state.edits.filter((x) => x.id !== removed.id);
+  }
   state.active = null;
   inline.close();
   hideEditingUi();
@@ -4695,11 +4706,17 @@ function deleteActiveEdit() {
   updateTextPanel();
   scheduleAutosave();
   restoreEditView(a.viewToken);
-  if (!a.isNew) {
+  if (!a.isNew || blank) {
     toast(t('msg.blockDeleted'), 'info', {
       action: 'Annuler',
       onAction: () => {
-        state.edits.push(removed);
+        if (blank) {
+          // Revient à l'état d'ouverture : texte d'origine, ou bloc modifié précédent.
+          if (a.isNew) state.edits = state.edits.filter((x) => x.id !== removed.id);
+          else Object.assign(removed, U.clone(a.snapshot.data));
+        } else {
+          state.edits.push(removed);
+        }
         renderOverlay();
         renderEditList();
         updateExportUi();

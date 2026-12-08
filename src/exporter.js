@@ -31,6 +31,7 @@ import {
   TextRenderingMode,
 } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import { applyDifferential } from './editDiff.js';
 import { ArabicShaper } from 'arabic-persian-reshaper';
 import bidiFactory from 'bidi-js';
 import { assetUrl, clamp, hexToRgb01 } from './utils.js';
@@ -511,6 +512,8 @@ export async function exportPdf({
     return { font: await getStandardFont(family, bold, italic), unicode: false, file: null };
   };
 
+  // Édition différentielle : un changement d'un ou deux mots ne touche que ces mots.
+  edits = edits.map(applyDifferential);
   const editsByPage = new Map();
   for (const e of edits) {
     if (!editsByPage.has(e.page)) editsByPage.set(e.page, []);
@@ -913,17 +916,23 @@ export async function exportPdf({
   for (const { pageNo, ocr } of ocrPages) {
     const page = pages[pageNo - 1];
     if (!page) continue;
-    const items = ocr?.lines?.length
+    const baseItems = ocr?.lines?.length
       ? ocr.lines.map((l) => ({ text: l.text, bbox: l.bbox }))
       : (ocr?.words || []).map((w) => ({ text: w.text, bbox: w.bbox }));
-    if (!items.length) continue;
+    if (!baseItems.length) continue;
     const pageEdits = editsByPage.get(pageNo) || [];
+    // Édition différentielle : la ligne d'origine reste dans l'image sauf le mot corrigé ; sa
+    // couche cachée est remplacée par la ligne entière corrigée (recherchable, sans l'ancien mot).
+    const diffLines = pageEdits.filter((e) => e.hiddenFull?.bbox && String(e.hiddenFull.text || '').trim());
+    const items = [...baseItems, ...diffLines.map((e) => ({ text: e.hiddenFull.text, bbox: e.hiddenFull.bbox, synthetic: true }))];
     for (const item of items) {
       const b = item.bbox;
       if (!b || b.w <= 0.5 || b.h <= 0.5) continue;
       const cx = b.x + b.w / 2;
       const cy = b.y + b.h / 2;
+      if (!item.synthetic && diffLines.some((e) => overlaps(cx, cy, e.hiddenFull.bbox))) continue;
       if (
+        !item.synthetic &&
         pageEdits.some(
           (e) =>
             overlaps(cx, cy, e.bbox) || editOriginalBoxes(e).some((ob) => overlaps(cx, cy, ob))

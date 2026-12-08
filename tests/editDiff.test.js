@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFArray, decodePDFRawStream } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { diffWords, planDifferential, applyDifferential } from '../src/editDiff.js';
 import { exportPdf } from '../src/exporter.js';
@@ -143,12 +143,13 @@ describe('export différentiel d’une ligne de scan', () => {
 
     // Masque de secours (sans rendu de page) : seulement autour du mot, pas sur toute la ligne.
     const out = await PDFDocument.load(bytes);
-    const node = out.getPages()[0].node;
-    const refs = node.Contents().asArray ? node.Contents().asArray() : [node.Contents()];
+    const contents = out.getPages()[0].node.Contents();
+    const refs = contents instanceof PDFArray ? contents.asArray() : [contents];
     const stream = refs
-      .map((r) => new TextDecoder('latin1').decode(out.context.lookup(r).getContents?.() ?? new Uint8Array()))
+      .map((r) => new TextDecoder('latin1').decode(decodePDFRawStream(out.context.lookup(r)).decode()))
       .join('\n');
-    const rects = [...stream.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re/g)].map((m) => ({ w: Number(m[3]) }));
+    // pdf-lib dessine le masque comme un chemin « 0 0 m / 0 h l / w h l / w 0 l ».
+    const rects = [...stream.matchAll(/0 0 m\s+0 [\d.]+ l\s+([\d.]+) [\d.]+ l/g)].map((m) => ({ w: Number(m[1]) }));
     expect(rects.length).toBeGreaterThan(0);
     expect(Math.max(...rects.map((r) => r.w))).toBeLessThan(60);
     expect(stats.maskedPages).toContain(1);

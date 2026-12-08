@@ -34,3 +34,16 @@ describe('texte invisible (couche cachée des scans)', () => {
     expect(hasInvisibleText(fn, args, ops, 600 * 800)).toBe(false);
   });
 });
+
+describe('texte invisible par opacité de remplissage nulle (anciens exports)', () => {
+  const gops = { ...ops, setGState: 9 };
+  it('texte peint avec ca = 0 : caché', () => {
+    expect(hasInvisibleText([10, 9, 44], [[], [[['ca', 0], ['CA', 0]]], ['x']], gops)).toBe(true);
+  });
+  it('ca = 1 : visible', () => {
+    expect(hasInvisibleText([9, 44], [[[['ca', 1]]], ['x']], gops)).toBe(false);
+  });
+  it("l'opacité est restaurée par Q", () => {
+    expect(hasInvisibleText([10, 9, 11, 44], [[], [[['ca', 0]]], [], ['x']], gops)).toBe(false);
+  });
+});

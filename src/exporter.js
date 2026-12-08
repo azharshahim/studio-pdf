@@ -613,15 +613,21 @@ export async function exportPdf({
   //     (fond reconstruit autour de la zone), puis la page est reconstruite avec
   //     cette image. Ni masque, ni couche de texte d'origine, ni ancienne image.
   stats.erasedPages = [];
+  // Pages dont le texte d'origine (Form XObject) a obligé à tout convertir en image : à signaler.
+  stats.flattenedPages = [];
   if (renderPage) {
     for (const [pageNo, pageEdits] of editsByPage) {
       if (stats.rasterizedPages.includes(pageNo)) continue;
       let scanEdits = pageEdits.filter((e) => e.kind !== 'add' && (e.hiddenLayer || e.source === 'ocr'));
+      let fromFormXObject = false;
       if (!scanEdits.length && !removedBoxes.has(pageNo) && redactMode === 'stream') {
         // Texte d'origine dans un objet de formulaire (Form XObject) : le flux de la page
         // ne le contient pas, il resterait sous le masque. On l'efface dans l'image de la page.
         const pg = pages[pageNo - 1];
-        if (pg && pageHasFormXObject(pdfDoc, pg)) scanEdits = pageEdits.filter((e) => e.kind !== 'add' && editOriginalBoxes(e).length);
+        if (pg && pageHasFormXObject(pdfDoc, pg)) {
+          scanEdits = pageEdits.filter((e) => e.kind !== 'add' && editOriginalBoxes(e).length);
+          fromFormXObject = scanEdits.length > 0;
+        }
       }
       if (!scanEdits.length) continue;
       const page = pages[pageNo - 1];
@@ -651,6 +657,7 @@ export async function exportPdf({
         page.drawImage(image, { x: 0, y: 0, width: pageW, height: pageH });
         stats.erasedPages.push(pageNo);
         stats.rasterizedPages.push(pageNo);
+        if (fromFormXObject) stats.flattenedPages.push(pageNo);
       } catch (err) {
         console.warn(`[exporter] effacement dans l'image impossible page ${pageNo}`, err);
       }

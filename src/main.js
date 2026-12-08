@@ -730,12 +730,16 @@ function ensureLines(n) {
   const pd = getPageData(n);
   if (pd.lines) return Promise.resolve(pd.lines);
   if (!pd.linesPromise) {
-    pd.linesPromise = state.engine
-      .extractLines(n)
-      .then((lines) => {
+    pd.linesPromise = Promise.all([
+      state.engine.extractLines(n),
+      state.engine.getPageSize(n).catch(() => null),
+    ])
+      .then(([lines, size]) => {
+        pd.rotated = (((Number(size?.rotation) || 0) % 360) + 360) % 360 !== 0;
         pd.lines = lines;
         pd.linesPromise = null;
         if (lines.some((l) => l.hiddenLayer)) preloadScanFonts();
+        if (pd.rotated && n === state.pageIndex + 1) updateHint();
         return lines;
       })
       .catch((err) => {
@@ -825,7 +829,17 @@ function setEditGranularity(next) {
   renderOverlay();
 }
 
+/**
+ * Page avec /Rotate ≠ 0 : la géométrie des lignes ne correspond pas à l'affichage
+ * (rectangle écran 13,7 × 132 au lieu de 132 × 13,7, texte posé à l'horizontale) et
+ * buildLines ignore le texte à matrice pivotée. La modification y est désactivée.
+ */
+function isEditBlockedPage(pageNo) {
+  return !!getPageData(pageNo).rotated;
+}
+
 function editUnitsForPage(pageNo) {
+  if (isEditBlockedPage(pageNo)) return [];
   const lines = editLinesForPage(pageNo);
   const pageEdits = state.edits.filter((e) => e.page === pageNo);
   const covered = coveredLineIds(pageEdits);
@@ -4542,6 +4556,7 @@ function focusLineInView(line) {
 
 async function selectLine(lineId) {
   const pageNo = state.pageIndex + 1;
+  if (isEditBlockedPage(pageNo)) return;
   const units = editUnitsForPage(pageNo);
   const unit = units.find((u) => u.id === lineId || u.lineIds.includes(lineId));
   const line = unit ? unit.lines[0] : editLinesForPage(pageNo).find((l) => l.id === lineId);
@@ -4760,6 +4775,10 @@ function coarsePointer() {
 
 function startAddText() {
   if (!state.engine) return;
+  if (isEditBlockedPage(state.pageIndex + 1)) {
+    toast(t('msg.rotatedPageNoEdit'), 'info', { duration: 4000 });
+    return;
+  }
   closeActive();
   state.stickyText = true; // un seul appui sur « Texte » : on peut écrire à plusieurs endroits
   state.addMode = true;
@@ -4777,6 +4796,11 @@ function cancelAddMode(keepSticky = false) {
 
 function placeTextAt(cssX, cssY) {
   if (!state.viewport) return;
+  if (isEditBlockedPage(state.pageIndex + 1)) {
+    cancelAddMode();
+    toast(t('msg.rotatedPageNoEdit'), 'info', { duration: 4000 });
+    return;
+  }
   const [x, y] = state.viewport.convertToPdfPoint(cssX, cssY);
   const size = 14;
   const edit = {
@@ -5961,6 +5985,10 @@ function updateHint() {
   els.hintCancel.hidden = !state.addMode;
   els.hintbar.classList.toggle('placing', state.addMode);
   els.ocrHint.hidden = !pd.ocr;
+  if (pd.rotated) {
+    els.hintText.textContent = t('msg.rotatedPageNoEdit');
+    return;
+  }
   if (state.addMode) {
     els.hintText.textContent = 'Cliquez sur la page pour placer votre texte — Échap pour annuler';
     return;

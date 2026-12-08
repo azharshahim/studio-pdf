@@ -35,6 +35,7 @@ import * as U from './utils.js';
 import { initShell, routeTo, openSheet, closeSheet, isSheetOpen, isMobile, renderTools, showOnboarding } from './shell.js';
 import { createMarkup, HIGHLIGHT_COLORS, STAMP_PRESETS } from './markup.js';
 import { computeEditZoom, centerAxis } from './zoomView.js';
+import { mergeNativeAndOcrLines } from './pageLines.js';
 import { groupLinesIntoParagraphs, buildUnitFromGroup, wrapTextToWidth, paragraphMetrics } from './paragraphs.js';
 import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromTokens, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
@@ -776,7 +777,10 @@ async function ensureAllLines() {
 
 function editLinesForPage(n) {
   const pd = getPageData(n);
-  if (pd.lines && pd.lines.length) return pd.lines;
+  // Page hybride : texte natif et zones OCR sont modifiables ensemble.
+  if (pd.lines && pd.lines.length) {
+    return pd.ocr?.lines?.length ? mergeNativeAndOcrLines(pd.lines, pd.ocr.lines) : pd.lines;
+  }
   if (pd.ocr && pd.ocr.lines.length) return pd.ocr.lines;
   return pd.lines || [];
 }

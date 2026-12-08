@@ -123,6 +123,22 @@ export function tokenizeContent(src) {
       end: i,
       value: isNumber ? Number(word) : word,
     });
+    if (!isNumber && word === 'ID') {
+      // Image en ligne (BI … ID <octets> EI) : les octets ne sont pas du contenu. On les saute
+      // d'un bloc jusqu'à EI (entouré de blanc), sans les tokeniser (parenthèses, Tj parasites).
+      const dataStart = i + 1; // un seul blanc sépare ID des données
+      let ei = -1;
+      for (let k = dataStart; k < n - 1; k++) {
+        if (src[k] === 'E' && src[k + 1] === 'I' && (k === dataStart || isWs(src[k - 1])) && (k + 2 >= n || isWs(src[k + 2]))) {
+          ei = k;
+          break;
+        }
+      }
+      if (ei >= 0) {
+        if (ei > dataStart) tokens.push({ type: 'inlineData', start: dataStart, end: ei });
+        i = ei;
+      }
+    }
   }
   return tokens;
 }

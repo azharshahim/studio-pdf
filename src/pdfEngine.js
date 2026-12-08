@@ -251,7 +251,8 @@ const mulCtm = (m, n) => [
 /**
  * Vrai si le texte de la page n'est pas celui qu'on voit : couche de
  * reconnaissance cachée des scans, soit en mode « invisible » (3), soit
- * écrite sous une image qui recouvre la page. Sa police (souvent Courier)
+ * écrite sous une image qui recouvre la page, soit peinte avec une opacité de
+ * remplissage nulle (anciens exports : setGState ca = 0). Sa police (souvent Courier)
  * n'a rien à voir avec ce qu'on voit sur l'image.
  * @param {number} pageArea surface de la page (en unités utilisateur)
  */
@@ -259,22 +260,26 @@ export function hasInvisibleText(fnArray = [], argsArray = [], ops = OP, pageAre
   const shows = new Set([ops.showText, ops.showSpacedText, ops.nextLineShowText, ops.nextLineSetSpacingShowText]);
   const images = new Set([ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintJpegXObject].filter((x) => x !== undefined));
   let mode = 0;
+  let alpha = 1;
   let ctm = [1, 0, 0, 1, 0, 0];
   const stack = [];
   let visibleTextSeen = false;
   for (let i = 0; i < fnArray.length; i++) {
     const fn = fnArray[i];
-    if (fn === ops.save) stack.push({ mode, ctm });
+    if (fn === ops.save) stack.push({ mode, alpha, ctm });
     else if (fn === ops.restore) {
       const top = stack.pop();
       mode = top ? top.mode : 0;
+      alpha = top ? top.alpha : 1;
       ctm = top ? top.ctm : [1, 0, 0, 1, 0, 0];
     } else if (fn === ops.transform) {
       const a = argsArray[i];
       if (a && a.length >= 6) ctm = mulCtm(ctm, a);
     } else if (fn === ops.setTextRenderingMode) mode = Number(argsArray[i]?.[0]) || 0;
-    else if (shows.has(fn)) {
-      if (mode === 3) return true;
+    else if (ops.setGState !== undefined && fn === ops.setGState) {
+      for (const [k, v] of argsArray[i]?.[0] || []) if (k === 'ca' && typeof v === 'number') alpha = v;
+    } else if (shows.has(fn)) {
+      if (mode === 3 || alpha === 0) return true;
       visibleTextSeen = true;
     } else if (images.has(fn) && pageArea > 0 && visibleTextSeen) {
       // Image qui recouvre l'essentiel de la page, dessinée après le texte.

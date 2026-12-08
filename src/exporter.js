@@ -27,6 +27,8 @@ import {
   concatTransformationMatrix,
   setCharacterSpacing,
   setCharacterSqueeze,
+  setTextRenderingMode,
+  TextRenderingMode,
 } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { ArabicShaper } from 'arabic-persian-reshaper';
@@ -937,16 +939,22 @@ export async function exportPdf({
         const total = runs.reduce((acc, r) => acc + r.font.widthOfTextAtSize(r.text, size), 0);
         if (total > b.w * 1.12) size = Math.max(2.5, size * ((b.w * 1.12) / total));
         let x = b.x;
-        for (const run of runs) {
-          page.drawText(run.text, {
-            x,
-            y: b.y + b.h * 0.16,
-            size,
-            font: run.font,
-            color: rgb(0, 0, 0),
-            opacity: 0,
-          });
-          x += run.font.widthOfTextAtSize(run.text, size);
+        // Mode de rendu 3 (invisible) : c'est ce que reconnaissent les lecteurs et
+        // hasInvisibleText à la réouverture (une opacité nulle passait pour du texte visible).
+        page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible));
+        try {
+          for (const run of runs) {
+            page.drawText(run.text, {
+              x,
+              y: b.y + b.h * 0.16,
+              size,
+              font: run.font,
+              color: rgb(0, 0, 0),
+            });
+            x += run.font.widthOfTextAtSize(run.text, size);
+          }
+        } finally {
+          page.pushOperators(popGraphicsState());
         }
       } catch {
         /* caractère non supporté — signalé via missingChars */

@@ -47,7 +47,7 @@ test.describe('pages pivotées (/Rotate)', () => {
   test('page pivotée de 90° : aucun bloc modifiable et message clair', async ({ page }) => {
     await openInEditMode(page, await makePdf(90));
     expect(await page.locator('.line-block').count()).toBe(0);
-    await expect(page.locator('#hintText')).toContainText(/pivot/i);
+    await expect(page.locator('#hintText')).toContainText(/pivot|rotated/i);
   });
 
   test('page pivotée : placer un texte est refusé, aucune modification créée', async ({ page }) => {

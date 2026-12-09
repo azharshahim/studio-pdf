@@ -105,8 +105,9 @@ export function applyOriginalStyles(edit, parts, env) {
     const toks = lineWordTokens(line, offset, env);
     const lineBold = typeof line.bold === 'boolean' ? line.bold : base.bold;
     for (const t of toks) {
-      const sampled = t.bbox ? env.sampleColors(t.bbox) : null;
-      const fg = sampled?.found ? sampled.fg : base.color;
+      const sampled = t.bbox && !line.color ? env.sampleColors(t.bbox) : null;
+      // Couleur lue dans le PDF quand elle est connue : elle ne change pas à la sélection.
+      const fg = line.color || (sampled?.found ? sampled.fg : base.color);
       tokens.push({
         start: t.start,
         end: t.end,
@@ -184,7 +185,10 @@ function exactWordBoxes(line) {
  * @param {EditEnv} env
  */
 export function buildEditFromLine(line, pageNo, env) {
-  const { bg, fg } = env.sampleColors(line.bbox);
+  const sampledColors = env.sampleColors(line.bbox);
+  const bg = sampledColors.bg;
+  // Texte natif : la couleur d'origine du PDF, pas celle d'un pixel de l'aperçu.
+  const fg = line.color && !env.scanStyle && line.source !== 'ocr' && !line.hiddenLayer ? line.color : sampledColors.fg;
   const scanStyle = env.scanStyle || null;
   const edit = {
     id: env.uid('edit'),
@@ -236,7 +240,10 @@ export function buildEditFromLine(line, pageNo, env) {
  * @param {EditEnv} env
  */
 export function buildEditFromParagraph(unit, pageNo, env) {
-  const { bg, fg } = env.sampleColors(unit.bbox);
+  const sampledColors = env.sampleColors(unit.bbox);
+  const bg = sampledColors.bg;
+  const knownColor = unit.lines.every((l) => l.color && l.color === unit.lines[0].color) ? unit.lines[0].color : null;
+  const fg = knownColor && !env.scanStyle && unit.source !== 'ocr' && !unit.hiddenLayer ? knownColor : sampledColors.fg;
   const scanStyle = env.scanStyle || null;
   const firstLine = unit.lines[0];
   const font = scanStyle ? scanStyle.font : unit.font || 'Helvetica';

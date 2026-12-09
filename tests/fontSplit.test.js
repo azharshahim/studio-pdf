@@ -17,3 +17,24 @@ describe('une ligne qui change de police donne un bloc par police', () => {
     expect(lines).toHaveLength(1);
   });
 });
+
+describe('même famille et même graisse, mais polices différentes', () => {
+  const same = {
+    f1: { family: 'Helvetica', bold: false, italic: false, name: 'ABCDEF+Arial' },
+    f2: { family: 'Helvetica', bold: false, italic: false, name: 'GHIJKL+Verdana' },
+    f3: { family: 'Helvetica', bold: false, italic: false, name: 'MNOPQR+Arial' },
+  };
+  it('ouvre un cadre séparé pour chaque police détectée', () => {
+    const lines = buildLines(
+      [item('Bonjour', 10, 'f1', 40), item('Monde', 54, 'f2', 30), item('fin', 88, 'f1', 15)],
+      {},
+      1,
+      Object.fromEntries(Object.entries(same).map(([k, v]) => [k, { ...v, name: v.name }]))
+    );
+    expect(lines.map((l) => l.text)).toEqual(['Bonjour', 'Monde', 'fin']);
+  });
+  it('ne coupe pas deux sous-ensembles de la même police', () => {
+    const lines = buildLines([item('Bonjour', 10, 'f1', 40), item('Monde', 54, 'f3', 30)], {}, 1, same);
+    expect(lines).toHaveLength(1);
+  });
+});

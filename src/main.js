@@ -6277,7 +6277,9 @@ async function handleFile(file) {
     pushLoading(t('msg.reading'));
     const buf = await file.arrayBuffer();
     popLoading();
-    await openPdfBytes(new Uint8Array(buf), file.name, '', { readOnly: true });
+    const readOnly = !openEditAfterPick;
+    openEditAfterPick = false;
+    await openPdfBytes(new Uint8Array(buf), file.name, '', { readOnly });
   } catch (err) {
     popLoading();
     console.error(err);
@@ -8907,6 +8909,12 @@ function openPhotosTool(reset = true) {
   photoEditor.open(reset);
 }
 
+/** « Modifier le PDF » choisi sans document : le prochain fichier s'ouvre en mode Modifier. */
+let openEditAfterPick = false;
+els.fileInput?.addEventListener('cancel', () => {
+  openEditAfterPick = false;
+});
+
 /** Routes des outils : ouvre le document si nécessaire, puis l'outil. */
 async function openTool(id) {
   if (id === 'combine') {
@@ -8930,13 +8938,18 @@ async function openTool(id) {
   }
   if (!state.engine) {
     toast(t('tool.needDoc'), 'warn', { duration: 4200 });
+    // « Modifier le PDF » sans document : le fichier choisi s'ouvre directement en
+    // mode Modifier, avec tous ses champs encadrés (pas en lecture seule).
+    if (id === 'edit') openEditAfterPick = true;
     els.fileInput.click();
     return;
   }
   if (id === 'edit') {
     routeTo('doc');
-    if (!state.edits.length && !state.addMode) startAddText();
-    else toast(t('tool.editHint'), 'info', { duration: 3600 });
+    // Passe en mode Modifier : les cadres des champs modifiables apparaissent d'office.
+    if (state.addMode) cancelAddMode();
+    if (isReading()) setReadMode(false);
+    toast(t('tool.editHint'), 'info', { duration: 3600 });
     return;
   }
   if (id === 'annotate') return openAnnotate();

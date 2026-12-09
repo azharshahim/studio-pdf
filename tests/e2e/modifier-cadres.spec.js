@@ -27,9 +27,10 @@ const visibleFrames = (page) =>
 
 test('« Modifier le PDF » sans document : le fichier choisi s’ouvre avec tous les cadres', async ({ page }) => {
   await prepare(page, 'tools');
-  const chooser = page.waitForEvent('filechooser');
   await page.evaluate(() => document.querySelector('[data-tool="edit"]').click());
-  await (await chooser).setFiles(FICHE);
+  // Firefox n'ouvre pas toujours le sélecteur sur un clic programmatique : on dépose le fichier
+  // directement dans le champ, ce qui déclenche le même chemin d'ouverture.
+  await page.setInputFiles('#fileInput', FICHE);
   await expect.poll(() => visibleFrames(page), { timeout: 30_000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.body.classList.contains('reading'))).toBe(false);
 });

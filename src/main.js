@@ -6277,8 +6277,8 @@ async function handleFile(file) {
     pushLoading(t('msg.reading'));
     const buf = await file.arrayBuffer();
     popLoading();
-    const readOnly = !openEditAfterPick;
-    openEditAfterPick = false;
+    const readOnly = !(openEditAfterPick && Date.now() - openEditAfterPick < 10 * 60_000);
+    openEditAfterPick = 0;
     await openPdfBytes(new Uint8Array(buf), file.name, '', { readOnly });
   } catch (err) {
     popLoading();
@@ -8910,10 +8910,7 @@ function openPhotosTool(reset = true) {
 }
 
 /** « Modifier le PDF » choisi sans document : le prochain fichier s'ouvre en mode Modifier. */
-let openEditAfterPick = false;
-els.fileInput?.addEventListener('cancel', () => {
-  openEditAfterPick = false;
-});
+let openEditAfterPick = 0; // horodatage de la demande (0 = aucune) ; périmée après 10 min (sélecteur annulé)
 
 /** Routes des outils : ouvre le document si nécessaire, puis l'outil. */
 async function openTool(id) {
@@ -8940,7 +8937,7 @@ async function openTool(id) {
     toast(t('tool.needDoc'), 'warn', { duration: 4200 });
     // « Modifier le PDF » sans document : le fichier choisi s'ouvre directement en
     // mode Modifier, avec tous ses champs encadrés (pas en lecture seule).
-    if (id === 'edit') openEditAfterPick = true;
+    if (id === 'edit') openEditAfterPick = Date.now();
     els.fileInput.click();
     return;
   }

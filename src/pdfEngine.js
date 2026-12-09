@@ -48,6 +48,14 @@ export function fontTraits(font, cssFamily = '') {
   return { family, bold, italic, name };
 }
 
+/** Distance entre deux couleurs « #rrggbb » (0 à ~441). */
+function inkDistance(a, b) {
+  const n = (h) => parseInt(String(h).slice(1), 16);
+  const x = n(a);
+  const y = n(b);
+  return Math.hypot(((x >> 16) & 255) - ((y >> 16) & 255), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255));
+}
+
 /** Nom de police sans préfixe de sous-ensemble (« ABCDEF+Arial » → « arial »). */
 function baseFontName(name) {
   return String(name || '').replace(/^[A-Z]{6}\+/, '').toLowerCase();
@@ -211,6 +219,14 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
         // mais « Arial » puis « Verdana ») : un cadre d'édition par police.
         (!!cur.traitsName && !!it.traitsName && cur.traitsName !== it.traitsName)) &&
       it.str.trim().length > 0;
+    // Encre différente (libellé gris, valeur bleue) : un bloc chacun, comme pour un changement de police.
+    const colorChange =
+      !!cur &&
+      !!cur.color &&
+      !!it.color &&
+      cur.color !== it.color &&
+      inkDistance(cur.color, it.color) >= 40 &&
+      it.str.trim().length > 0;
     const sizeChange = !!cur && Math.max(cur.fontSize, it.fontSize) / Math.max(0.1, Math.min(cur.fontSize, it.fontSize)) > 1.18;
     const bridged =
       !!cur?.bridgedSpace &&
@@ -228,7 +244,7 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
     const startsNew =
       !cur ||
       cur.flip !== it.flip ||
-      (!amountCont && styleChange) ||
+      (!amountCont && (styleChange || colorChange)) ||
       sizeChange ||
       Math.abs(it.baseline - cur.baseline) > tol ||
       (!amountCont && effectiveGap > Math.max(6, it.fontSize * 1.05)) ||

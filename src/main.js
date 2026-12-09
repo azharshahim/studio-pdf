@@ -5492,7 +5492,7 @@ function markWordWeights(canvas, words) {
 }
 
 /** Incrémenté quand la lecture OCR s'améliore : les anciennes lectures sont refaites. */
-const OCR_VERSION = 4;
+const OCR_VERSION = 5;
 
 async function runOcrOnPage(n, langs, onProgress) {
   const page = await state.engine.getPage(n);

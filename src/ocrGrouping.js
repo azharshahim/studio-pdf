@@ -241,6 +241,50 @@ export function decideWeights(rows, pageRatios) {
 }
 
 /**
+ * Vrai si deux mots voisins n'ont pas la même graisse. Les mots trop courts (ponctuation,
+ * « € ») ne décident de rien. (La couleur n'est pas mesurable de façon fiable sur un scan.)
+ */
+export function styleDiffers(a, b) {
+  if (!a || !b) return false;
+  if (alnumCount(a.text) < 2 || alnumCount(b.text) < 2) return false;
+  if (typeof a.bold === 'boolean' && typeof b.bold === 'boolean' && a.bold !== b.bold) return true;
+  return false;
+}
+
+const AMOUNT_TOKEN_RE = /^[-+]?[\d.,\u00a0]+$|^[€%$£]$/;
+
+/**
+ * « NET SOCIAL 2102,08 € » : le libellé et son montant sont deux champs. Détache le montant
+ * final (chiffres avec décimales ou devise) d'un libellé qui le précède, comme le fait
+ * Acrobat avec deux zones de texte. Un montant seul, ou une phrase sans libellé, ne bouge pas.
+ */
+export function splitTrailingAmount(seg) {
+  const items = seg.items;
+  if (!items || items.length < 2) return [seg];
+  let k = items.length;
+  while (k > 0 && AMOUNT_TOKEN_RE.test(items[k - 1].text)) k--;
+  if (k === 0 || k === items.length) return [seg];
+  const amountText = items.slice(k).map((i) => i.text).join('');
+  const digits = (amountText.match(/\d/g) || []).length;
+  const hasMark = /[,€%$£]/.test(amountText) || /\d\.\d{2}$/.test(amountText);
+  if (digits < 2 || !hasMark) return [seg];
+  const label = items.slice(0, k);
+  if (!label.some((i) => (i.text.match(/\p{L}/gu) || []).length >= 3)) return [seg];
+  const box = (list) => ({
+    x0: Math.min(...list.map((i) => i.x0)),
+    y0: Math.min(...list.map((i) => i.y0)),
+    x1: Math.max(...list.map((i) => i.x1)),
+    y1: Math.max(...list.map((i) => i.y1)),
+    h: Math.max(...list.map((i) => i.h)),
+  });
+  const amount = items.slice(k);
+  return [
+    { ...seg, ...box(label), items: label },
+    { ...seg, ...box(amount), items: amount, bold: amount[0].bold },
+  ];
+}
+
+/**
  * Regroupe les mots OCR en segments horizontaux cohérents tout en gardant
  * solidaires les montants chiffrés et leur devise.
  */
@@ -305,8 +349,11 @@ export function groupOcrWords(words) {
       const keepAsAmount = seg ? isAmountContinuation(prevText, it.text, gap, maxH) : false;
 
       const gapBreak = !keepAsAmount && gap > Math.max(maxH * 1.4, 10);
+      // Libellé et valeur de graisse différente (gras / normal) : un bloc
+      // chacun, comme Acrobat, pour qu'éditer l'un ne mélange pas la mise en forme de l'autre.
+      const styleBreak = !!seg && !keepAsAmount && !gapBreak && styleDiffers(seg.items[seg.items.length - 1], it);
 
-      if (!seg || gapBreak) {
+      if (!seg || gapBreak || styleBreak) {
         if (seg) segments.push(seg);
         seg = {
           x0: it.x0,
@@ -329,6 +376,7 @@ export function groupOcrWords(words) {
   }
 
   return segments
+    .flatMap(splitTrailingAmount)
     .map((seg) => ({
       text: joinSegmentTokens(seg.items),
       bbox: { x0: seg.x0, y0: seg.y0, x1: seg.x1, y1: seg.y1 },

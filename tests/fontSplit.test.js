@@ -38,3 +38,24 @@ describe('même famille et même graisse, mais polices différentes', () => {
     expect(lines).toHaveLength(1);
   });
 });
+
+describe('texte à l’envers (page /Rotate 180, scans)', () => {
+  const flipped = (str, x, w) => ({ str, transform: [-10, 0, 0, -10, x, 100], width: w, height: 10, fontName: 'f1' });
+  const tr = { f1: { family: 'Helvetica', bold: false, italic: false, name: 'Arial' } };
+  it('lit les mots dans le bon ordre et place la boîte dans le repère du fichier', () => {
+    // Écrit tête-bêche : « Bonjour » commence à x = 200 et court vers la gauche, « monde » suit à 148.
+    const lines = buildLines([flipped('Bonjour', 200, 40), flipped('monde', 154, 30)], {}, 1, tr);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].text).toBe('Bonjour monde');
+    expect(lines[0].rot180).toBe(true);
+    // La boîte couvre [124, 200] dans le repère du fichier (le texte court vers la gauche).
+    expect(lines[0].bbox.x).toBeCloseTo(124, 0);
+    expect(lines[0].bbox.x + lines[0].bbox.w).toBeCloseTo(200, 0);
+    // Ligne de base « à l'endroit » : pied de la boîte + 26 % du corps.
+    expect(lines[0].baseline).toBeCloseTo(lines[0].bbox.y + 2.6, 1);
+  });
+  it('un texte à l’endroit n’est pas marqué', () => {
+    const lines = buildLines([{ str: 'Bonjour', transform: [10, 0, 0, 10, 20, 100], width: 40, height: 10, fontName: 'f1' }], {}, 1, tr);
+    expect(lines[0].rot180).toBeUndefined();
+  });
+});

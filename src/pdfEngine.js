@@ -108,10 +108,15 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
     if (rotated) continue;
     const fontSize = Math.hypot(tr[2], tr[3]) || it.height || 10;
     const traits = fontMap[it.fontName];
+    // Texte à l'envers dans l'espace du fichier (page /Rotate 180 dont le contenu est écrit
+    // tête-bêche, typique des scans) : on le range dans le repère « à l'endroit » (x, y
+    // opposés), où il se lit de gauche à droite, puis on remet les boîtes dans le repère du fichier.
+    const flip = tr[0] < 0 && tr[3] < 0 && Math.abs(tr[1]) < Math.abs(tr[0]) * 0.12 && Math.abs(tr[2]) < Math.abs(tr[3]) * 0.12;
     raw.push({
+      flip,
       str: it.str,
-      x: tr[4],
-      baseline: tr[5],
+      x: flip ? -tr[4] : tr[4],
+      baseline: flip ? -tr[5] : tr[5],
       width: it.width || 0,
       fontSize,
       hasEOL: !!it.hasEOL,
@@ -155,6 +160,7 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       traitsFamily: line.traitsFamily,
       traitsName: line.traitsName,
       color: line.color,
+      flip: !!line.flip,
       hasEOL: line.hasEOL,
       justified: (line.justifiedSpaces || 0) >= 2,
     });
@@ -221,6 +227,7 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
     const effectiveGap = bridged ? Math.max(0, it.x - cur.bridgedSpace.endX) : cur ? it.x - cur.endX : 0;
     const startsNew =
       !cur ||
+      cur.flip !== it.flip ||
       (!amountCont && styleChange) ||
       sizeChange ||
       Math.abs(it.baseline - cur.baseline) > tol ||
@@ -244,6 +251,7 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
         traitsFamily: it.traitsFamily,
         traitsName: it.traitsName,
         color: it.color,
+        flip: it.flip,
         hasEOL: it.hasEOL,
         justifiedSpaces: 0,
         bridgedSpace: null,
@@ -295,14 +303,28 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       ...(l.color ? { color: l.color } : {}),
       traitsResolved: !!l.traitsFamily,
       fontSize,
-      baseline: l.y,
+      ...(l.flip
+        ? {
+            rot180: true,
+            // Repère du fichier ; la ligne de base est celle d'un texte « à l'endroit » dans la
+            // même boîte (c'est ce que l'éditeur et l'export retournent ensuite de 180°).
+            baseline: -l.y - fontSize * 0.88 + fontSize * 0.26,
+          }
+        : { baseline: l.y }),
       ...(l.justified ? { justified: true } : {}),
-      bbox: {
-        x: l.x,
-        y: l.y - fontSize * 0.26,
-        w: Math.max(2, l.width),
-        h: fontSize * 1.14,
-      },
+      bbox: l.flip
+        ? {
+            x: -(l.x + Math.max(2, l.width)),
+            y: -l.y - fontSize * 0.88,
+            w: Math.max(2, l.width),
+            h: fontSize * 1.14,
+          }
+        : {
+            x: l.x,
+            y: l.y - fontSize * 0.26,
+            w: Math.max(2, l.width),
+            h: fontSize * 1.14,
+          },
     };
   });
 }
@@ -420,7 +442,7 @@ export class PdfEngine {
   async getPageSize(n) {
     const page = await this.getPage(n);
     const vp = page.getViewport({ scale: 1 });
-    return { width: vp.width, height: vp.height, rotation: page.rotate || 0 };
+    return { width: vp.width, height: vp.height, rotation: page.rotate || 0, view: page.view || null };
   }
 
   async getViewport(n, scale) {

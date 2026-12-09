@@ -42,6 +42,7 @@ import { groupLinesIntoParagraphs, buildUnitFromGroup, wrapTextToWidth } from '.
 import { hyphenateText, stripShy, SHY } from './hyphenate.js';
 import { syncRuns, runsFromChars, hasMixedRuns, charStyles, applyStyleToAllRuns } from './styleRuns.js';
 import { groupOcrWords } from './ocrGrouping.js';
+import { mirrorLine, unmirrorUnit } from './rotate180.js';
 import { createDocToolsUi } from './docToolsUi.js';
 import { createFillSignBar } from './fillSignBar.js';
 import { createAssistantChat } from './assistantChat.js';
@@ -739,7 +740,11 @@ function ensureLines(n) {
     ])
       .then(([lines, size]) => {
         migrateEditLineIds(state.edits, n, lines);
-        pd.rotated = (((Number(size?.rotation) || 0) % 360) + 360) % 360 !== 0;
+        const rot = (((Number(size?.rotation) || 0) % 360) + 360) % 360;
+        // 180° est géré (cadres, édition, export) ; 90° et 270° restent bloqués.
+        pd.rotated = rot !== 0 && rot !== 180;
+        pd.rot180 = rot === 180;
+        pd.view = Array.isArray(size?.view) ? size.view : null;
         pd.lines = lines;
         pd.linesPromise = null;
         if (lines.some((l) => l.hiddenLayer)) preloadScanFonts();
@@ -851,6 +856,15 @@ function editUnitsForPage(pageNo) {
   const pageEdits = state.edits.filter((e) => e.page === pageNo);
   const covered = coveredLineIds(pageEdits);
   const uncovered = lines.filter((l) => l && l.bbox && l.bbox.w > 0 && l.bbox.h > 0 && !covered.has(l.id));
+  const pdata = getPageData(pageNo);
+  if (pdata.rot180) {
+    // Page /Rotate 180 : on groupe à l'endroit (lignes retournées), puis on revient au repère du fichier.
+    const view = pdata.view;
+    const flipped = uncovered.map((l) => mirrorLine(l, view));
+    const units =
+      currentEditGranularity() === 'paragraph' ? groupLinesIntoParagraphs(flipped) : flipped.map((l) => buildUnitFromGroup([l]));
+    return units.map((u) => unmirrorUnit(u, view));
+  }
   if (currentEditGranularity() === 'paragraph') {
     return groupLinesIntoParagraphs(uncovered);
   }

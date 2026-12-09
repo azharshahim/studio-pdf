@@ -80,8 +80,11 @@ export function lineWordTokens(line, offset = 0, env = {}) {
   }
   const full = Math.max(1, widths(text));
   return tokens.map((t) => {
-    const x0 = b.x + (widths(text.slice(0, t.start)) / full) * b.w;
-    const x1 = b.x + (widths(text.slice(0, t.end)) / full) * b.w;
+    const f0 = widths(text.slice(0, t.start)) / full;
+    const f1 = widths(text.slice(0, t.end)) / full;
+    // Ligne tête-bêche (page /Rotate 180) : le texte se lit de droite à gauche dans le repère du fichier.
+    const x0 = line.rot180 ? b.x + (1 - f1) * b.w : b.x + f0 * b.w;
+    const x1 = line.rot180 ? b.x + (1 - f0) * b.w : b.x + f1 * b.w;
     return {
       start: t.start + offset,
       end: t.end + offset,

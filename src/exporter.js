@@ -800,6 +800,15 @@ export async function exportPdf({
       const runW = (r, s) => (r.font.widthOfTextAtSize(r.text, s) + tc * [...r.text].length) * hz;
       const widthOf = (runs, s) => runs.reduce((acc, r) => acc + runW(r, s), 0);
       const spaced = tc !== 0 || hz !== 1;
+      // Page /Rotate 180 : la boîte est dans le repère du fichier, le texte est composé « à l'endroit »
+      // dans cette boîte, puis retourné de 180° autour de son centre pour paraître droit à l'affichage.
+      const flip180 = (((page.getRotation().angle || 0) % 360) + 360) % 360 === 180;
+      if (flip180) {
+        page.pushOperators(
+          pushGraphicsState(),
+          concatTransformationMatrix(-1, 0, 0, -1, 2 * (e.bbox.x + e.bbox.w / 2), 2 * (e.bbox.y + e.bbox.h / 2))
+        );
+      }
       if (spaced) page.pushOperators(pushGraphicsState(), setCharacterSpacing(tc), setCharacterSqueeze(hz * 100));
       if (e.fit !== false && !e.wrap && e.bbox.w > 2) {
         let factor = 1;
@@ -909,6 +918,7 @@ export async function exportPdf({
         y -= lineHeight;
       }
       if (spaced) page.pushOperators(popGraphicsState());
+      if (flip180) page.pushOperators(popGraphicsState());
     }
   }
 
@@ -958,6 +968,10 @@ export async function exportPdf({
         // Mode de rendu 3 (invisible) : c'est ce que reconnaissent les lecteurs et
         // hasInvisibleText à la réouverture (une opacité nulle passait pour du texte visible).
         page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible));
+        // Page /Rotate 180 : le texte invisible doit lui aussi se lire à l'endroit à l'affichage.
+        if ((((page.getRotation().angle || 0) % 360) + 360) % 360 === 180) {
+          page.pushOperators(concatTransformationMatrix(-1, 0, 0, -1, 2 * cx, 2 * cy));
+        }
         try {
           for (const run of runs) {
             page.drawText(run.text, {

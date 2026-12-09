@@ -5465,7 +5465,9 @@ body:not([data-route='doc']) .doctabs {
 body:not(.reading):not(.annotating) .line-block,
 body:not(.reading):not(.annotating) .line-block.ocr {
   border-color: transparent;
-  outline: 1px dotted color-mix(in srgb, var(--text, #111) 38%, transparent);
+  /* La page est toujours claire : le cadre ne suit pas --text (clair en thème sombre =
+     invisible sur la page blanche). */
+  outline: 1px dotted rgba(51, 65, 85, 0.55);
   outline-offset: 2px;
   border-radius: 1px;
 }

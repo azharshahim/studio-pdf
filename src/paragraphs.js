@@ -53,6 +53,8 @@ export function canMergeIntoParagraph(group, next) {
   if (!isOcr) {
     if ((prev.font || 'Helvetica') !== (next.font || 'Helvetica')) return false;
     if (!!prev.bold !== !!next.bold || !!prev.italic !== !!next.italic) return false;
+    // Deux polices différentes de même famille de substitution : pas le même paragraphe.
+    if (prev.fontName && next.fontName && prev.fontName !== next.fontName) return false;
   } else {
     if (typeof prev.bold === 'boolean' && typeof next.bold === 'boolean' && prev.bold !== next.bold) {
       return false;

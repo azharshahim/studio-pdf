@@ -48,6 +48,11 @@ export function fontTraits(font, cssFamily = '') {
   return { family, bold, italic, name };
 }
 
+/** Nom de police sans préfixe de sous-ensemble (« ABCDEF+Arial » → « arial »). */
+function baseFontName(name) {
+  return String(name || '').replace(/^[A-Z]{6}\+/, '').toLowerCase();
+}
+
 /** Empreinte courte et déterministe (FNV-1a 32 bits, en base 36). */
 function stableHash(str) {
   let h = 0x811c9dc5;
@@ -116,6 +121,8 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       italic: !!traits?.italic,
       traitsKnown: !!traits,
       traitsFamily: traits?.family || '',
+      traitsName: baseFontName(traits?.name),
+      color: typeof it.color === 'string' ? it.color : null,
     });
   }
 
@@ -146,6 +153,8 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       bold: !!line.bold,
       italic: !!line.italic,
       traitsFamily: line.traitsFamily,
+      traitsName: line.traitsName,
+      color: line.color,
       hasEOL: line.hasEOL,
       justified: (line.justifiedSpaces || 0) >= 2,
     });
@@ -191,7 +200,10 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
         !it.traitsKnown ||
         cur.bold !== it.bold ||
         cur.italic !== it.italic ||
-        (!!cur.traitsFamily && !!it.traitsFamily && cur.traitsFamily !== it.traitsFamily)) &&
+        (!!cur.traitsFamily && !!it.traitsFamily && cur.traitsFamily !== it.traitsFamily) ||
+        // Deux polices réellement différentes (même famille de substitution et même graisse,
+        // mais « Arial » puis « Verdana ») : un cadre d'édition par police.
+        (!!cur.traitsName && !!it.traitsName && cur.traitsName !== it.traitsName)) &&
       it.str.trim().length > 0;
     const sizeChange = !!cur && Math.max(cur.fontSize, it.fontSize) / Math.max(0.1, Math.min(cur.fontSize, it.fontSize)) > 1.18;
     const bridged =
@@ -230,6 +242,8 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
         italic: it.italic,
         traitsKnown: it.traitsKnown,
         traitsFamily: it.traitsFamily,
+        traitsName: it.traitsName,
+        color: it.color,
         hasEOL: it.hasEOL,
         justifiedSpaces: 0,
         bridgedSpace: null,
@@ -251,6 +265,8 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       const pad = needSpace ? (mono ? ' '.repeat(Math.max(1, Math.round(gap / (it.fontSize * 0.6)))) : ' ') : '';
       cur.text += pad + it.str;
       cur.mono = cur.mono || mono;
+      // Couleurs différentes dans la ligne : on ne propose pas une seule couleur d'origine.
+      if (cur.color !== it.color) cur.color = null;
       cur.endX = Math.max(cur.endX, it.x + it.width);
       cur.x = Math.min(cur.x, it.x);
       cur.width = cur.endX - cur.x;
@@ -275,6 +291,8 @@ export function buildLines(items, styles, pageNo, fontMap = {}) {
       bold: !!l.bold,
       italic: !!l.italic,
       fontId: l.fontId || null,
+      ...(l.traitsName ? { fontName: l.traitsName } : {}),
+      ...(l.color ? { color: l.color } : {}),
       traitsResolved: !!l.traitsFamily,
       fontSize,
       baseline: l.y,
@@ -342,6 +360,34 @@ export function hasInvisibleText(fnArray = [], argsArray = [], ops = OP, pageAre
   return false;
 }
 
+/**
+ * Couleur de remplissage de chaque affichage de texte (showText…) de la page, dans l'ordre
+ * du flux de contenu. Elle vient du PDF lui-même : l'échantillonner sur l'image rendue
+ * donne une teinte plus claire (anticrénelage des caractères fins).
+ * @returns {Array<string|null>}
+ */
+export function textFillColors(fnArray = [], argsArray = [], ops = OP) {
+  const shows = new Set([ops.showText, ops.showSpacedText, ops.nextLineShowText, ops.nextLineSetSpacingShowText]);
+  const out = [];
+  let fill = '#000000';
+  const stack = [];
+  for (let i = 0; i < fnArray.length; i++) {
+    const fn = fnArray[i];
+    if (fn === ops.save) stack.push(fill);
+    else if (fn === ops.restore) fill = stack.length ? stack.pop() : '#000000';
+    else if (fn === ops.setFillRGBColor) {
+      const a = argsArray[i]?.[0];
+      fill = typeof a === 'string' && /^#[0-9a-f]{6}$/i.test(a) ? a.toLowerCase() : null;
+    } else if (shows.has(fn)) {
+      // Seuls les affichages qui portent du texte visible comptent : pdf.js ne rend pas les
+      // espaces seuls comme des éléments de texte de la même façon.
+      const glyphs = (argsArray[i]?.[0] || []).filter((g) => g && typeof g === 'object');
+      if (glyphs.some((g) => String(g.unicode ?? '').trim())) out.push(fill);
+    }
+  }
+  return out;
+}
+
 export class PdfEngine {
   constructor(bytes) {
     this.bytes = bytes;
@@ -395,7 +441,21 @@ export class PdfEngine {
         /* police pas encore chargée */
       }
     }
-    const lines = buildLines(tc.items, tc.styles, n, fontMap);
+    let items = tc.items;
+    try {
+      const opList = await page.getOperatorList();
+      const colors = textFillColors(opList.fnArray, opList.argsArray, OP);
+      const textual = items.filter((it) => typeof it.str === 'string' && it.str.trim());
+      // Une couleur par affichage de texte, dans le même ordre : on ne l'attache que si les
+      // deux listes se correspondent exactement, sinon on garde l'échantillonnage à l'écran.
+      if (colors.length && colors.length === textual.length) {
+        const byItem = new Map(textual.map((it, i) => [it, colors[i]]));
+        items = items.map((it) => (byItem.get(it) ? { ...it, color: byItem.get(it) } : it));
+      }
+    } catch {
+      /* couleurs d'origine indisponibles : échantillonnage */
+    }
+    const lines = buildLines(items, tc.styles, n, fontMap);
     if (lines.length && (await this.pageHasHiddenText(page))) {
       // Texte caché d'un scan : on propose une police nette plutôt que Courier.
       for (const l of lines) {
@@ -403,6 +463,8 @@ export class PdfEngine {
         l.bold = false;
         l.italic = false;
         l.fontId = null;
+        delete l.color; // la couche cachée n'a pas la couleur de ce qu'on voit
+        delete l.fontName;
         l.traitsResolved = true;
         l.hiddenLayer = true;
       }

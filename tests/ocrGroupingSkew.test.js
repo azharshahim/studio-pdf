@@ -65,11 +65,14 @@ describe('gras prudent', () => {
     expect(segs.slice(1).every((s) => s.bold === false)).toBe(true);
   });
 
-  it('une ligne mixte (libellé gras + valeur normale) garde son style par mot', () => {
+  it('une ligne mixte (libellé gras + valeur normale) donne un bloc par style', () => {
     const segs = groupOcrWords(page([[0.14, 0.14, 0.14], [0.14, 0.15, 0.14], [0.14, 0.14, 0.14], [0.26, 0.27, 0.14, 0.14, 0.14]]));
-    const mixed = segs[3];
-    expect(mixed.bold).toBe(false);
-    expect(mixed.words.map((w) => w.bold)).toEqual([true, true, false, false, false]);
+    expect(segs).toHaveLength(5);
+    const [label, value] = segs.slice(3);
+    expect(label.bold).toBe(true);
+    expect(label.words.map((w) => w.bold)).toEqual([true, true]);
+    expect(value.bold).toBe(false);
+    expect(value.words.map((w) => w.bold)).toEqual([false, false, false]);
   });
 
   it('un seul mot légèrement épais dans une ligne normale reste normal', () => {

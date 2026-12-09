@@ -23,7 +23,8 @@ describe('la sélection garde la couleur d’origine', () => {
     expect(line.color).toBe('#2e3342');
   });
   it('une ligne à plusieurs couleurs n’en annonce pas une seule', () => {
-    const [line] = buildLines([it1('Bon', 10, '#2e3342'), it1('jour', 26, '#cc0000')], {}, 1, traits);
+    // Teintes proches (< 40) : même bloc, mais pas de couleur unique annoncée.
+    const [line] = buildLines([it1('Bon', 10, '#2e3342'), it1('jour', 26, '#3a3f4e')], {}, 1, traits);
     expect(line.color).toBeUndefined();
   });
   it('le bloc d’édition prend la couleur du PDF et non le pixel échantillonné (plus clair)', () => {

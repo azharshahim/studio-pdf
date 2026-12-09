@@ -69,3 +69,21 @@ test('sélectionner une ligne garde la couleur d’origine du texte', async ({ p
   }
   expect(colors).toEqual(colors.map(() => '#2e3342'));
 });
+
+test('thème sombre : les cadres restent visibles sur la page blanche', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await prepare(page, 'home');
+  await page.waitForSelector('#homeDemoText');
+  await page.evaluate(() => document.querySelector('#homeDemoText').click());
+  await page.locator('#overlay .line-block').first().waitFor({ state: 'visible', timeout: 60_000 });
+  const lum = await page.evaluate(() => {
+    const el = document.querySelector('#overlay .line-block');
+    const cs = getComputedStyle(el);
+    const m = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(cs.outlineColor);
+    const rgb = m ? [m[1], m[2], m[3]].map((v) => Number(v) * 255) : cs.outlineColor.match(/[\d.]+/g).slice(0, 3).map(Number);
+    return { style: cs.outlineStyle, y: 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] };
+  });
+  expect(lum.style).not.toBe('none');
+  // Sur une page blanche, un cadre clair (> 180/255) est invisible.
+  expect(lum.y).toBeLessThan(150);
+});
